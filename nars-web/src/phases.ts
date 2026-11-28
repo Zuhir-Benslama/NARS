@@ -141,6 +141,16 @@ export function getApiLayerToPhase(): Record<string, FeatureTypeKey> {
   for (const sector of PUBLIC_BUILDING_SECTORS) {
     for (const b of sector.buildings) map[b.key] = "publicBuildings"
   }
+  // Legacy layers are still accepted for features saved before the type renames.
+  for (const key of [
+    "convention_centre",
+    "public_market",
+    "school",
+    "school_library",
+    "indoor_arena",
+  ]) {
+    map[key] = "publicBuildings"
+  }
   for (const t of PUBLIC_SPACE_TYPES) map[t.key] = "publicSpaces"
   map.naming_panel = "namingPanels"
 

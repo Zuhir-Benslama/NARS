@@ -97,7 +97,17 @@ describe("getApiLayerToPhase", () => {
   })
 
   it("maps all public building sub-types to publicBuildings", () => {
-    const buildingLayers = ["bank", "post_office", "school", "mosque", "public_hospital", "stadium"]
+    const buildingLayers = [
+      "bank",
+      "post_office",
+      "primary_school",
+      "university_dormitory",
+      "weekly_market",
+      "mosque",
+      "public_hospital",
+      "sports_hall",
+      "stadium",
+    ]
     for (const layer of buildingLayers) {
       expect(getApiLayerToPhase()[layer]).toBe("publicBuildings")
     }

@@ -98,25 +98,25 @@ export const PUBLIC_BUILDING_SECTORS: PublicBuildingSector[] = [
     label: "Banking & Postal",
     buildings: [
       { key: "bank", label: "Bank" },
-      { key: "post_office", label: "Post Offices" },
+      { key: "post_office", label: "Post Office" },
     ],
   },
   {
     key: "commerce",
     label: "Commerce",
     buildings: [
-      { key: "convention_centre", label: "Convention Centres" },
-      { key: "public_market", label: "Public Markets" },
-      { key: "trade_centre", label: "Trade Centres" },
+      { key: "trade_centre", label: "Trade Centre" },
+      { key: "weekly_market", label: "Weekly Market" },
+      { key: "neighbourhood_market", label: "Neighbourhood Market" },
     ],
   },
   {
     key: "culture",
     label: "Culture",
     buildings: [
-      { key: "library", label: "Libraries" },
-      { key: "museum", label: "Museums" },
-      { key: "theater", label: "Theaters" },
+      { key: "library", label: "Library" },
+      { key: "museum", label: "Museum" },
+      { key: "theater", label: "Theater" },
     ],
   },
   {
@@ -153,15 +153,16 @@ export const PUBLIC_BUILDING_SECTORS: PublicBuildingSector[] = [
     buildings: [
       { key: "research_institute", label: "Research Institute" },
       { key: "university", label: "University" },
+      { key: "university_dormitory", label: "University Dormitory" },
     ],
   },
   {
     key: "national_education",
     label: "National Education",
     buildings: [
+      { key: "primary_school", label: "Primary School" },
       { key: "college", label: "College" },
-      { key: "school_library", label: "Libraries" },
-      { key: "school", label: "School" },
+      { key: "high_school", label: "High School" },
     ],
   },
   {
@@ -210,7 +211,7 @@ export const PUBLIC_BUILDING_SECTORS: PublicBuildingSector[] = [
     key: "youth_sports",
     label: "Youth & Sports",
     buildings: [
-      { key: "indoor_arena", label: "Indoor Arena" },
+      { key: "sports_hall", label: "Sports Hall" },
       { key: "leisure_center", label: "Leisure Center" },
       { key: "sports_complex", label: "Sports Complex" },
       { key: "stadium", label: "Stadium" },

@@ -74,9 +74,11 @@ public sealed class FeatureTypesTests
     public void PublicBuildingLayers_IncludesLegacyAndModernKeys()
     {
         Assert.Contains(FeatureTypes.PublicBuildingLayers.Default, FeatureTypes.PublicBuildingLayers.All);
-        Assert.Contains(FeatureTypes.PublicBuildingLayers.School, FeatureTypes.PublicBuildingLayers.All);
+        Assert.Contains(FeatureTypes.PublicBuildingLayers.PrimarySchool, FeatureTypes.PublicBuildingLayers.All);
+        Assert.Contains(FeatureTypes.PublicBuildingLayers.HighSchool, FeatureTypes.PublicBuildingLayers.All);
         Assert.Contains(FeatureTypes.PublicBuildingLayers.Mosque, FeatureTypes.PublicBuildingLayers.All);
         Assert.Contains(FeatureTypes.PublicBuildingLayers.University, FeatureTypes.PublicBuildingLayers.All);
-        Assert.Equal(44, FeatureTypes.PublicBuildingLayers.All.Count);
+        Assert.Contains(FeatureTypes.PublicBuildingLayers.LegacySchool, FeatureTypes.PublicBuildingLayers.All);
+        Assert.Equal(51, FeatureTypes.PublicBuildingLayers.All.Count);
     }
 }

@@ -109,9 +109,9 @@ public static class FeatureTypes
         public const string PostOffice = "post_office";
 
         // Commerce
-        public const string ConventionCentre = "convention_centre";
-        public const string PublicMarket = "public_market";
         public const string TradeCentre = "trade_centre";
+        public const string WeeklyMarket = "weekly_market";
+        public const string NeighbourhoodMarket = "neighbourhood_market";
 
         // Culture
         public const string Library = "library";
@@ -139,10 +139,12 @@ public static class FeatureTypes
         // Higher Education
         public const string ResearchInstitute = "research_institute";
         public const string University = "university";
+        public const string UniversityDormitory = "university_dormitory";
 
         // National Education
         public const string College = "college";
-        public const string School = "school";
+        public const string PrimarySchool = "primary_school";
+        public const string HighSchool = "high_school";
 
         // Religious
         public const string Cemetery = "cemetery";
@@ -165,7 +167,7 @@ public static class FeatureTypes
         public const string VocationalTrainingInstitute = "vocational_training_institute";
 
         // Youth & Sports
-        public const string IndoorArena = "indoor_arena";
+        public const string SportsHall = "sports_hall";
         public const string LeisureCenter = "leisure_center";
         public const string SportsComplex = "sports_complex";
         public const string Stadium = "stadium";
@@ -173,23 +175,32 @@ public static class FeatureTypes
         public const string YouthClubs = "youth_clubs";
         public const string YouthHostel = "youth_hostel";
 
+        // Legacy layers kept valid so features saved before the type renames
+        // can still be edited. They are no longer offered in the UI.
+        public const string LegacyConventionCentre = "convention_centre";
+        public const string LegacyPublicMarket = "public_market";
+        public const string LegacySchool = "school";
+        public const string LegacySchoolLibrary = "school_library";
+        public const string LegacyIndoorArena = "indoor_arena";
+
         public static readonly IReadOnlySet<string> All = new HashSet<string>
         {
             Default,
             Bank, PostOffice,
-            ConventionCentre, PublicMarket, TradeCentre,
+            TradeCentre, WeeklyMarket, NeighbourhoodMarket,
             Library, Museum, Theater,
             BordersGuard, Customs, FireStation, Gendarmes, MilitaryBarrack, PoliceStation,
             AdministrativeBranch,
             PublicHospital, NeighborhoodHealth, SpecializedHospital, TreatmentRoom, UniversityHospital,
-            ResearchInstitute, University,
-            College, School,
+            ResearchInstitute, University, UniversityDormitory,
+            College, PrimarySchool, HighSchool,
             Cemetery, Mosque,
             Hostel, Hotel, Motel,
             Airport, BusStation, TrainStation,
             SpecializedVocationalInstitute, VocationalEducationInstitute,
             VocationalApprenticeshipCenter, VocationalTrainingInstitute,
-            IndoorArena, LeisureCenter, SportsComplex, Stadium, SwimmingPool, YouthClubs, YouthHostel,
+            SportsHall, LeisureCenter, SportsComplex, Stadium, SwimmingPool, YouthClubs, YouthHostel,
+            LegacyConventionCentre, LegacyPublicMarket, LegacySchool, LegacySchoolLibrary, LegacyIndoorArena,
         };
     }
 
