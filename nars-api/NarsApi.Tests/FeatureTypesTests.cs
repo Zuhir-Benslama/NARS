@@ -10,7 +10,7 @@ public sealed class FeatureTypesTests
     [InlineData(FeatureTypes.Road, FeatureTypes.RoadLayers.Boulevard)]
     [InlineData(FeatureTypes.District, FeatureTypes.DistrictLayers.IndustryZone)]
     [InlineData(FeatureTypes.HouseEntrance, FeatureTypes.HouseEntranceLayers.Main)]
-    [InlineData(FeatureTypes.PublicBuilding, FeatureTypes.PublicBuildingLayers.School)]
+    [InlineData(FeatureTypes.PublicBuilding, FeatureTypes.PublicBuildingLayers.PrimarySchool)]
     [InlineData(FeatureTypes.PublicSpace, FeatureTypes.PublicSpaceLayers.Square)]
     [InlineData(FeatureTypes.Roundabouts, FeatureTypes.RoundaboutsLayers.Default)]
     [InlineData(FeatureTypes.NamingPanel, FeatureTypes.NamingPanelLayers.Default)]
