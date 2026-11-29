@@ -157,10 +157,11 @@ describe("switchBaseLayer", () => {
       ["carto-dark", "carto-dark-reference"],
     ])
     const urls = styles.flatMap((s) => Object.values(s.sources).flatMap((src) => src.tiles))
-    expect(urls.every((url) => url.includes("server.arcgisonline.com"))).toBe(true)
-    expect(urls.some((url) => url.includes("Gray_Base"))).toBe(true)
-    expect(urls.some((url) => url.includes("Gray_Reference"))).toBe(true)
-    expect(urls.some((url) => url.includes("cartocdn"))).toBe(false)
+    expect(urls.every((url) => new URL(url).hostname === "server.arcgisonline.com")).toBe(true)
+    const paths = urls.map((url) => new URL(url).pathname)
+    expect(paths.some((path) => path.includes("Gray_Base"))).toBe(true)
+    expect(paths.some((path) => path.includes("Gray_Reference"))).toBe(true)
+    expect(paths.some((path) => path.includes("cartocdn"))).toBe(false)
   })
 
   it("allows a subsequent switch after the previous one completed", async () => {
