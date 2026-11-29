@@ -51,7 +51,13 @@ export const MAP_CONFIG = {
   tileMaxZoomLight: 19,
   tileMaxZoomDark: 19,
 
-  /** Base tile URLs per style key — configurable via env vars */
+  /**
+   * Base tile URLs per style key — configurable via env vars.
+   * Carto's public light_all/dark_all basemaps now require an API key, so the
+   * key-free ESRI Canvas services are used instead (same host as satellite,
+   * already allowed by the CSP). The reference services supply labels/roads
+   * on top of the gray base tiles.
+   */
   tileUrls: {
     satellite: [
       import.meta.env.VITE_TILE_SATELLITE ??
@@ -62,11 +68,23 @@ export const MAP_CONFIG = {
     ],
     light: [
       import.meta.env.VITE_TILE_LIGHT ??
-        "https://a.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png",
+        "https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}",
     ],
     dark: [
       import.meta.env.VITE_TILE_DARK ??
-        "https://a.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png",
+        "https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}",
+    ],
+  },
+
+  /** Transparent label/road overlays drawn above the light/dark base tiles */
+  tileReferenceUrls: {
+    light: [
+      import.meta.env.VITE_TILE_LIGHT_REFERENCE ??
+        "https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Reference/MapServer/tile/{z}/{y}/{x}",
+    ],
+    dark: [
+      import.meta.env.VITE_TILE_DARK_REFERENCE ??
+        "https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}",
     ],
   },
 } as const

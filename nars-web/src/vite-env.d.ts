@@ -7,6 +7,8 @@ interface ImportMetaEnv {
   readonly VITE_TILE_STREET: string | undefined
   readonly VITE_TILE_LIGHT: string | undefined
   readonly VITE_TILE_DARK: string | undefined
+  readonly VITE_TILE_LIGHT_REFERENCE: string | undefined
+  readonly VITE_TILE_DARK_REFERENCE: string | undefined
 }
 
 interface ImportMeta {

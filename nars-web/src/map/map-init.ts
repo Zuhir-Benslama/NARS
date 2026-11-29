@@ -30,25 +30,45 @@ export function setBaseLayer(key: string): void | Promise<void> {
   return _setBaseLayer(key)
 }
 
+interface RasterOverlay {
+  sourceId: string
+  tiles: readonly string[]
+  maxzoom: number
+}
+
 function buildRasterStyle(
   tiles: readonly string[],
   sourceId: string,
   maxzoom: number,
   extra?: Partial<maplibregl.RasterSourceSpecification>,
+  overlay?: RasterOverlay,
 ): maplibregl.StyleSpecification {
-  return {
-    version: 8,
-    sources: {
-      [sourceId]: {
-        type: "raster",
-        tiles: [...tiles],
-        tileSize: 256,
-        maxzoom,
-        ...extra,
-      },
+  const sources: maplibregl.StyleSpecification["sources"] = {
+    [sourceId]: {
+      type: "raster",
+      tiles: [...tiles],
+      tileSize: 256,
+      maxzoom,
+      ...extra,
     },
-    layers: [{ id: sourceId, type: "raster", source: sourceId }],
   }
+  const layers: maplibregl.StyleSpecification["layers"] = [
+    { id: sourceId, type: "raster", source: sourceId },
+  ]
+
+  // ESRI Canvas gray basemaps ship labels/roads as a separate transparent
+  // tile service, drawn above the base raster to preserve the Carto look.
+  if (overlay) {
+    sources[overlay.sourceId] = {
+      type: "raster",
+      tiles: [...overlay.tiles],
+      tileSize: 256,
+      maxzoom: overlay.maxzoom,
+    }
+    layers.push({ id: overlay.sourceId, type: "raster", source: overlay.sourceId })
+  }
+
+  return { version: 8, sources, layers }
 }
 
 export function resetMapInit(): void {
@@ -110,11 +130,23 @@ export async function initMap(): Promise<void> {
     MAP_CONFIG.tileUrls.light,
     "carto",
     MAP_CONFIG.tileMaxZoomLight,
+    undefined,
+    {
+      sourceId: "carto-reference",
+      tiles: MAP_CONFIG.tileReferenceUrls.light,
+      maxzoom: MAP_CONFIG.tileMaxZoomLight,
+    },
   )
   const darkStyle = buildRasterStyle(
     MAP_CONFIG.tileUrls.dark,
     "carto-dark",
     MAP_CONFIG.tileMaxZoomDark,
+    undefined,
+    {
+      sourceId: "carto-dark-reference",
+      tiles: MAP_CONFIG.tileReferenceUrls.dark,
+      maxzoom: MAP_CONFIG.tileMaxZoomDark,
+    },
   )
 
   const ctx: MapContext = {

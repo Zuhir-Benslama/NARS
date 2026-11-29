@@ -141,6 +141,28 @@ describe("switchBaseLayer", () => {
     expect(mockCreateGeoman).toHaveBeenCalledTimes(2)
   })
 
+  it("uses key-free ESRI Canvas tiles with a label overlay for light and dark", async () => {
+    const initPromise = initMap()
+    const mapLoadHandler = mockOnce.mock.calls.find((c) => c[0] === "load")?.[1] as
+      (() => void) | undefined
+    mapLoadHandler!()
+    await initPromise
+
+    const styles = [
+      mockCtx.lightStyle as { sources: Record<string, { tiles: string[] }> },
+      mockCtx.darkStyle as { sources: Record<string, { tiles: string[] }> },
+    ]
+    expect(styles.map((s) => Object.keys(s.sources))).toEqual([
+      ["carto", "carto-reference"],
+      ["carto-dark", "carto-dark-reference"],
+    ])
+    const urls = styles.flatMap((s) => Object.values(s.sources).flatMap((src) => src.tiles))
+    expect(urls.every((url) => url.includes("server.arcgisonline.com"))).toBe(true)
+    expect(urls.some((url) => url.includes("Gray_Base"))).toBe(true)
+    expect(urls.some((url) => url.includes("Gray_Reference"))).toBe(true)
+    expect(urls.some((url) => url.includes("cartocdn"))).toBe(false)
+  })
+
   it("allows a subsequent switch after the previous one completed", async () => {
     const initPromise = initMap()
     const mapLoadHandler = mockOnce.mock.calls.find((c) => c[0] === "load")?.[1] as
