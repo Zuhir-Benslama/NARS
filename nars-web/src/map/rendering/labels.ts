@@ -1,21 +1,10 @@
 // ─── LABELS & LAYER VISIBILITY ───────────────────────────────────────────────
 
-import { PHASES } from "../../phases"
+import { PHASES, getVisiblePhaseKeys } from "../../phases"
 import { useAppStore } from "../../stores/appStore"
 import type * as maplibregl from "maplibre-gl"
 import { getCtx } from "../core/state"
 import { debugLog } from "../../utils/debug"
-
-const PHASE_VISIBILITY: Record<string, string[]> = {
-  areas: ["areas"],
-  districts: ["areas", "districts"],
-  roundabouts: ["areas", "roundabouts"],
-  roads: ["areas", "roundabouts", "roads"],
-  houseEntrances: ["areas", "roundabouts", "roads", "houseEntrances"],
-  publicBuildings: ["areas", "publicBuildings"],
-  publicSpaces: ["areas", "publicSpaces"],
-  namingPanels: ["areas", "districts", "roads", "publicBuildings", "publicSpaces", "namingPanels"],
-}
 
 const KNOWN_PHASE_KEYS = PHASES.map((p) => p.key)
 
@@ -26,7 +15,7 @@ export function refreshLayerVisibility(): void {
   const map = getCtx().map
   if (!map) return
 
-  const visibleLayers = PHASE_VISIBILITY[currentPhaseKey] || [currentPhaseKey]
+  const visibleLayers = getVisiblePhaseKeys(currentPhaseKey ?? "")
   const phaseFilter =
     visibleLayers.length === 1
       ? ["==", ["get", "phaseKey"], visibleLayers[0]]

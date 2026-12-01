@@ -23,6 +23,7 @@ import { showToast } from "../../lib/toast"
 import { t } from "../../i18n"
 import { PHASES } from "../../phases"
 import { buildGeoJsonFeature } from "../features/loader-build"
+import { dedupePolygonRing } from "../edit/geometry-sanitize"
 import type { FeatureTypeKey, LayerEntry, LatLng } from "../../types"
 import type {
   GeomanEditEvent,
@@ -109,38 +110,31 @@ function onEditEnd(e: GeomanEditEvent): void {
     const newCoords = linearGeometryToLatLng(geometry)
     if (newCoords.length === 0) return
 
-    const activePhases = getActiveSnapPhases()
-    if (activePhases.length > 0) {
-      const editStore = useEditStore()
-      if (
-        editStore.draggedVertexIndex !== null &&
-        editStore.draggedVertexIndex < newCoords.length
-      ) {
-        const coord = newCoords[editStore.draggedVertexIndex]
-        const px = map.project([coord.lng, coord.lat])
-        const snapped = snapPointForEdit(px.x, px.y, layerEntry.id)
-        if (snapped) {
-          newCoords[editStore.draggedVertexIndex].lat = snapped.lat
-          newCoords[editStore.draggedVertexIndex].lng = snapped.lng
-        }
-      } else {
-        for (let i = 0; i < newCoords.length; i++) {
-          const coord = newCoords[i]
-          const px = map.project([coord.lng, coord.lat])
-          const snapped = snapPointForEdit(px.x, px.y, layerEntry.id)
-          if (snapped) {
-            newCoords[i].lat = snapped.lat
-            newCoords[i].lng = snapped.lng
-          }
-        }
+    // The marker-pointer patch already snaps the vertex while it is dragged.
+    // Re-snapping every coordinate here is wrong: when the legacy drag index
+    // is unavailable it silently pulls untouched vertices onto nearby features.
+    const editStore = useEditStore()
+    const draggedIndex = editStore.draggedVertexIndex
+    if (
+      getActiveSnapPhases().length > 0 &&
+      draggedIndex !== null &&
+      draggedIndex < newCoords.length
+    ) {
+      const coord = newCoords[draggedIndex]
+      const px = map.project([coord.lng, coord.lat])
+      const snapped = snapPointForEdit(px.x, px.y, layerEntry.id)
+      if (snapped) {
+        newCoords[draggedIndex].lat = snapped.lat
+        newCoords[draggedIndex].lng = snapped.lng
       }
     }
+    editStore.setDraggedVertexIndex(null)
 
     layerStore.updateFeatureData(layerEntry.dbId, { coordinates: newCoords })
   } else if (geometry.type === "MultiPolygon") {
     const outerRing = geometry.coordinates[0]?.[0]
     if (!outerRing || outerRing.length === 0) return
-    const newCoords = positionsToLatLng(outerRing)
+    const newCoords = dedupePolygonRing(positionsToLatLng(outerRing))
     layerStore.updateFeatureData(layerEntry.dbId, { coordinates: newCoords })
   }
 

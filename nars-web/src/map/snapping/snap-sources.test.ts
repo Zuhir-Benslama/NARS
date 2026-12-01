@@ -104,6 +104,17 @@ describe("getSnapRings", () => {
     expect(result).toEqual([])
   })
 
+  it("does not collect rings from a feature removed from the layer store", () => {
+    addPoly("areas", "removed", [
+      { lat: 0, lng: 0 },
+      { lat: 1, lng: 0 },
+      { lat: 0, lng: 1 },
+    ])
+    useLayerStore().removeFeature("areas", "removed")
+
+    expect(mod.getSnapRings(["areas"])).toEqual([])
+  })
+
   it("includes boundary rings when ctx.boundariesGeoJson is set", async () => {
     _setCtx({
       boundariesGeoJson: {

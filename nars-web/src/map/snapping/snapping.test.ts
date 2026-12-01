@@ -127,7 +127,9 @@ describe("setSnapExclude", () => {
 })
 
 describe("getActiveSnapPhases", () => {
-  it("returns all non-empty phases in edit mode", () => {
+  it("returns visible non-empty phases in edit mode", () => {
+    // Roads phase renders areas, roundabouts and roads.
+    useAppStore().currentPhase = PHASES.findIndex((p) => p.key === "roads")
     useEditStore().isEditMode = true
     useLayerStore().addFeature("areas", {
       id: "f1",
@@ -146,6 +148,28 @@ describe("getActiveSnapPhases", () => {
 
     expect(result).toContain("areas")
     expect(result).toContain("roads")
+  })
+
+  it("excludes phases hidden by the current phase in edit mode", () => {
+    // publicBuildings phase renders areas + publicBuildings; publicSpaces and
+    // roads are hidden and must not become snap targets.
+    useAppStore().currentPhase = PHASES.findIndex((p) => p.key === "publicBuildings")
+    useEditStore().isEditMode = true
+    for (const key of ["areas", "publicBuildings", "publicSpaces", "roads"]) {
+      useLayerStore().addFeature(key, {
+        id: `f_${key}`,
+        dbId: `${key}_1`,
+        data: { type: key, label: key } as any,
+        type: "geojson",
+      })
+    }
+
+    const result = mod.getActiveSnapPhases()
+
+    expect(result).toContain("areas")
+    expect(result).toContain("publicBuildings")
+    expect(result).not.toContain("publicSpaces")
+    expect(result).not.toContain("roads")
   })
 
   it("returns empty array for empty layers in edit mode", () => {
@@ -220,6 +244,53 @@ describe("snapPointForEdit", () => {
     const result = mod.snapPointForEdit(100, 200, "feat_1")
     expect(result).toEqual({ lat: 36.5, lng: 127.5 })
   })
+
+  it("ignores a snap onto a coordinate the edited district already uses", () => {
+    // "The Liberation Revolution" shares this vertex with the visible
+    // "Bir Bouhouche" area. Snapping another district vertex to it collapsed
+    // the ring and produced stacked edge handles / duplicate vertices.
+    const shared = { lat: 36.0190410996009, lng: 7.427787239952323 }
+    useEditStore().activeEditEntry = {
+      id: "feat_district",
+      dbId: "district-1",
+      type: "polygon",
+      data: {
+        type: "districts",
+        label: "The Liberation Revolution",
+        coordinates: [
+          { lat: 36.018499009650384, lng: 7.429770829516798 },
+          shared,
+          { lat: 36.0183015356625, lng: 7.426232814629373 },
+        ],
+      },
+    } as never
+    mockFindNearestSnap.mockReturnValue({ ...shared, type: "vertex", distance: 3 })
+
+    expect(mod.snapPointForEdit(100, 200, "feat_district")).toBeNull()
+  })
+
+  it("keeps a genuine external vertex snap during district editing", () => {
+    useEditStore().activeEditEntry = {
+      id: "feat_district",
+      dbId: "district-1",
+      type: "polygon",
+      data: {
+        type: "districts",
+        coordinates: [{ lat: 36.01288195904489, lng: 7.4266280266209606 }],
+      },
+    } as never
+    mockFindNearestSnap.mockReturnValue({
+      lat: 36.0190410996009,
+      lng: 7.427787239952323,
+      type: "vertex",
+      distance: 3,
+    })
+
+    expect(mod.snapPointForEdit(100, 200, "feat_district")).toEqual({
+      lat: 36.0190410996009,
+      lng: 7.427787239952323,
+    })
+  })
 })
 
 describe("installSnapInterceptors", () => {
@@ -285,6 +356,33 @@ describe("getActiveSnapPhases (draw mode)", () => {
     useAppStore().currentPhase = 99
 
     expect(mod.getActiveSnapPhases()).toEqual([])
+  })
+
+  it("excludes snap targets that are hidden in the current phase", () => {
+    // publicBuildings renders areas + publicBuildings only; publicSpaces is a
+    // configured snap target but is not drawn in this phase.
+    useAppStore().currentPhase = PHASES.findIndex((p) => p.key === "publicBuildings")
+
+    const result = mod.getActiveSnapPhases()
+
+    expect(result).toContain("areas")
+    expect(result).toContain("publicBuildings")
+    expect(result).not.toContain("publicSpaces")
+  })
+
+  it("does not snap to hidden public buildings while drawing public spaces", () => {
+    useAppStore().currentPhase = PHASES.findIndex((p) => p.key === "publicSpaces")
+
+    const result = mod.getActiveSnapPhases()
+
+    expect(result).toContain("publicSpaces")
+    expect(result).not.toContain("publicBuildings")
+  })
+
+  it("keeps roundabouts as a snap target in roads phase where they are visible", () => {
+    useAppStore().currentPhase = PHASES.findIndex((p) => p.key === "roads")
+
+    expect(mod.getActiveSnapPhases()).toContain("roundabouts")
   })
 })
 

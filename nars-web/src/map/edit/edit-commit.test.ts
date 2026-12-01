@@ -353,6 +353,45 @@ describe("commitEditMode", () => {
     expect(mockApiFetch).toHaveBeenCalledTimes(1)
   })
 
+  it("drops repeated polygon vertices before saving", async () => {
+    const { useLayerStore } = await import("../../stores/layerStore")
+    const shared = [7.427787239952323, 36.0190410996009]
+    const entry = {
+      id: "feat_dup",
+      dbId: "db-dup",
+      type: "polygon",
+      data: { type: "districts", label: "The Liberation Revolution", coordinates: [] },
+    } as unknown as LayerEntry
+    useLayerStore().addFeature("districts" as never, entry as never)
+    mockGetActiveEditEntry.mockReturnValue(entry)
+    mockGetActiveGeomanFeatureId.mockReturnValue("gm-1")
+    getSetCtx({
+      geoman: geomanWithFeatures({
+        id: "gm-1",
+        type: "Polygon",
+        coordinates: [[[127, 36], shared, [127.1, 36], shared, [128, 37], shared, [127, 36]]],
+      }),
+    })
+    const mod = await loadMod()
+
+    await mod.commitEditMode()
+
+    const [, init] = mockApiFetch.mock.calls[0] as unknown as [string, { body: string }]
+    const body = JSON.parse(init.body) as {
+      data: { coordinates: { lat: number; lng: number }[] }
+    }
+    const coords = body.data.coordinates
+    expect(coords).toEqual([
+      { lat: 36, lng: 127 },
+      { lat: 36.0190410996009, lng: 7.427787239952323 },
+      { lat: 36, lng: 127.1 },
+      { lat: 37, lng: 128 },
+      { lat: 36, lng: 127 },
+    ])
+    // Only the closing coordinate may repeat in a ring.
+    expect(new Set(coords.map((c) => `${c.lat},${c.lng}`)).size).toBe(coords.length - 1)
+  })
+
   it("rejects a polygon with too few points", async () => {
     const polygonEntry = {
       id: "feat_5",

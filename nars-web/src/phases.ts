@@ -117,6 +117,26 @@ export const PHASES: Phase[] = [
  */
 export const ROUNDABOUTS_COLOR = PHASES.find((p) => p.key === "roundabouts")?.color ?? "#e74c3c"
 
+// ─── PHASE VISIBILITY ─────────────────────────────────────────────────
+// Which phases are rendered while a given phase is active (Matrix-driven from
+// Phases.xlsx). Shared by rendering (map filters in rendering/labels.ts) and
+// snapping so snap targets never include features the user cannot see.
+export const PHASE_VISIBILITY: Record<string, string[]> = {
+  areas: ["areas"],
+  districts: ["areas", "districts"],
+  roundabouts: ["areas", "roundabouts"],
+  roads: ["areas", "roundabouts", "roads"],
+  houseEntrances: ["areas", "roundabouts", "roads", "houseEntrances"],
+  publicBuildings: ["areas", "publicBuildings"],
+  publicSpaces: ["areas", "publicSpaces"],
+  namingPanels: ["areas", "districts", "roads", "publicBuildings", "publicSpaces", "namingPanels"],
+}
+
+/** Phase keys whose features are visible while `currentPhaseKey` is active. */
+export function getVisiblePhaseKeys(currentPhaseKey: string): string[] {
+  return PHASE_VISIBILITY[currentPhaseKey] ?? [currentPhaseKey]
+}
+
 // ─── getApiLayerToPhase ───────────────────────────────────────────────
 // Auto-generated from feature-types.ts — no manual sync needed when
 // adding new sub-types. Maps every DB layer value to its phase key.

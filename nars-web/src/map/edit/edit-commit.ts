@@ -16,6 +16,7 @@ import { repatchMarker } from "../draw/draw-complete"
 import { featureDataToGeometry } from "../features/feature-data"
 import type { LayerEntry, LatLng } from "../../types"
 import { commitDraftEdit, cancelDraftEdit } from "../drafts/draft-edit"
+import { dedupePolygonRing } from "./geometry-sanitize"
 import { updateEndpointMarkers } from "../roads/road-markers"
 import { getRoadSide } from "../../lib/validation"
 import { isPlainRoundabouts, plainRoundaboutsPlacementError } from "../../lib/roundabouts"
@@ -109,7 +110,13 @@ async function readGeomanGeometry(entry: LayerEntry): Promise<boolean> {
       patch.lng = c[0]
     } else if (geometry.type === "Polygon") {
       const coords = (geometry.coordinates as [number, number][][])[0]
-      patch.coordinates = coords.map((c) => ({ lat: c[1], lng: c[0] }))
+      const ring = dedupePolygonRing(coords.map((c) => ({ lat: c[1], lng: c[0] })))
+      if (ring.length < 3) {
+        showToast(t("map_area_min_points"), "error")
+        await cancelEditMode()
+        return false
+      }
+      patch.coordinates = ring
       if (entry.type === "circle" && coords.length >= 3) {
         const { lat, lng } = computeCircleCenter(coords)
         patch.lat = lat

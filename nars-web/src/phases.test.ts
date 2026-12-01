@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest"
-import { PHASES, getApiLayerToPhase } from "./phases"
+import { PHASES, getApiLayerToPhase, getVisiblePhaseKeys } from "./phases"
 
 describe("PHASES", () => {
   it("has exactly 8 phases", () => {
@@ -69,6 +69,20 @@ describe("PHASES", () => {
     const np = PHASES.find((p) => p.key === "namingPanels")
     expect(np?.drawType).toBe("marker")
     expect(np?.geometryType).toBe("Point")
+  })
+})
+
+describe("getVisiblePhaseKeys", () => {
+  it("returns only phases rendered in publicBuildings phase", () => {
+    expect(getVisiblePhaseKeys("publicBuildings")).toEqual(["areas", "publicBuildings"])
+  })
+
+  it("includes roundabouts in roads phase", () => {
+    expect(getVisiblePhaseKeys("roads")).toEqual(["areas", "roundabouts", "roads"])
+  })
+
+  it("falls back to the current phase for unknown keys", () => {
+    expect(getVisiblePhaseKeys("unknown")).toEqual(["unknown"])
   })
 })
 

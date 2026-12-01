@@ -5,8 +5,9 @@ import { useLayerStore } from "../../stores/layerStore"
 import { useSnapStore } from "../../stores/snapStore"
 import { useEditStore } from "../../stores/editStore"
 import type { LayerState } from "../../stores/layerStore"
+import type { LatLng } from "../../types"
 import { SNAP_CONFIG } from "../../config"
-import { PHASES } from "../../phases"
+import { PHASES, getVisiblePhaseKeys } from "../../phases"
 import {
   unpatchGeomanMarker,
   repatchMarker,
@@ -64,18 +65,25 @@ export function setSnapExclude(id: string | null): void {
 }
 
 export function getActiveSnapPhases(): string[] {
+  const currentPhaseKey = PHASES[useAppStore().currentPhase]?.key ?? ""
+  // Snap sources are read from layerStore, which holds features from EVERY
+  // phase. Intersect with the phases the map actually renders, otherwise the
+  // cursor snaps to geometry that is hidden by the phase visibility filters
+  // (rendering/labels.ts).
+  const visiblePhases = new Set(getVisiblePhaseKeys(currentPhaseKey))
+
   if (useEditStore().isEditMode) {
     const entry = useEditStore().activeEditEntry
     if (entry?.data?.type === "houseEntrances") return []
     const layerStore = useLayerStore()
     const state = layerStore.$state
     return Object.keys(state).filter((key) => {
+      if (!visiblePhases.has(key)) return false
       const entries = state[key as keyof LayerState]
       return entries && entries.length > 0
     })
   }
 
-  const currentPhaseKey = PHASES[useAppStore().currentPhase]?.key ?? ""
   const allowedTargets =
     SNAP_CONFIG.snapTargets[currentPhaseKey as keyof typeof SNAP_CONFIG.snapTargets] ?? []
 
@@ -85,7 +93,7 @@ export function getActiveSnapPhases(): string[] {
     if (phaseKey) completedPhaseKeys.add(phaseKey)
   }
 
-  return [...allowedTargets].filter((key) => completedPhaseKeys.has(key))
+  return [...allowedTargets].filter((key) => completedPhaseKeys.has(key) && visiblePhases.has(key))
 }
 
 export function enableCrosshair(): void {
@@ -308,13 +316,36 @@ function showSnapIndicator(px: number, py: number, type: string): void {
   `
 }
 
+/**
+ * True when `lat/lng` is already a vertex of the feature being edited.
+ *
+ * Snapping a dragged vertex onto another vertex of the *same* geometry (even
+ * when that coordinate belongs to a different, visible feature) creates
+ * zero-length edges and overlapping edge handles. The next click then inserts
+ * another vertex at the same spot; repeating that is what turns one edit into
+ * a ring full of duplicate coordinates.
+ */
+function editingFeatureAlreadyHasCoordinate(lat: number, lng: number): boolean {
+  const entry = useEditStore().activeEditEntry
+  if (!entry) return false
+
+  const d = entry.data as { lat?: number; lng?: number; coordinates?: LatLng[] }
+  const same = (c: { lat: number; lng: number }) =>
+    Math.abs(c.lat - lat) < 1e-9 && Math.abs(c.lng - lng) < 1e-9
+
+  if (d.coordinates?.some(same)) return true
+  return d.lat != null && d.lng != null && same({ lat: d.lat, lng: d.lng })
+}
+
 export function snapPointForEdit(
   cursorX: number,
   cursorY: number,
   excludeId: string | null,
 ): { lat: number; lng: number } | null {
   const result = findNearestSnap(cursorX, cursorY, getActiveSnapPhases(), true, excludeId)
-  return result ? { lat: result.lat, lng: result.lng } : null
+  if (!result) return null
+  if (editingFeatureAlreadyHasCoordinate(result.lat, result.lng)) return null
+  return { lat: result.lat, lng: result.lng }
 }
 
 function snapLngLat(e: maplibregl.MapMouseEvent): void {

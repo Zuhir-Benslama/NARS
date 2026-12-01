@@ -308,6 +308,41 @@ describe("onEditEnd", () => {
     expect((entry.data.coordinates as any)[0].lng).toBe(128.0)
   })
 
+  it("does not snap untouched vertices when the drag index is unknown", () => {
+    mockGetActiveSnapPhases.mockReturnValue(["roads"])
+    useEditStore().draggedVertexIndex = null
+    _setCtx({
+      map: { on: mapOn, project: vi.fn(() => ({ x: 100, y: 200 })) } as any,
+      geoman: {} as any,
+      featuresSource: { setData: vi.fn() } as any,
+    })
+
+    const entry = addLayerEntry("areas", { dbId: "nosnap", data: { coordinates: [] } })
+    mockGetActiveEditEntry.mockReturnValue(entry)
+    mod.registerGeomanEvents()
+    const handler = getHandler("gm:editend")
+
+    handler({
+      feature: {
+        _geoJson: {
+          geometry: {
+            type: "LineString",
+            coordinates: [
+              [127.0, 36.0],
+              [128.0, 37.0],
+            ],
+          },
+        },
+      },
+    })
+
+    expect(mockSnapPointForEdit).not.toHaveBeenCalled()
+    expect(entry.data.coordinates).toEqual([
+      { lat: 36.0, lng: 127.0 },
+      { lat: 37.0, lng: 128.0 },
+    ])
+  })
+
   it("flattens MultiLineString coordinates", () => {
     mockGetActiveSnapPhases.mockReturnValue([])
     const entry = addLayerEntry("areas", { dbId: "ml1", data: { coordinates: [] } })
