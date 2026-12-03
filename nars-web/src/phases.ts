@@ -129,6 +129,8 @@ export const PHASE_VISIBILITY: Record<string, string[]> = {
   houseEntrances: ["areas", "roundabouts", "roads", "houseEntrances"],
   publicBuildings: ["areas", "publicBuildings"],
   publicSpaces: ["areas", "publicSpaces"],
+  // Keep naming-panel source context visible, but rendering dims it so panels
+  // remain the primary focus (see rendering/labels.ts).
   namingPanels: ["areas", "districts", "roads", "publicBuildings", "publicSpaces", "namingPanels"],
 }
 

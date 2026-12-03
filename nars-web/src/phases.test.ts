@@ -81,6 +81,17 @@ describe("getVisiblePhaseKeys", () => {
     expect(getVisiblePhaseKeys("roads")).toEqual(["areas", "roundabouts", "roads"])
   })
 
+  it("keeps naming panel source phases visible but includes naming panels", () => {
+    expect(getVisiblePhaseKeys("namingPanels")).toEqual([
+      "areas",
+      "districts",
+      "roads",
+      "publicBuildings",
+      "publicSpaces",
+      "namingPanels",
+    ])
+  })
+
   it("falls back to the current phase for unknown keys", () => {
     expect(getVisiblePhaseKeys("unknown")).toEqual(["unknown"])
   })

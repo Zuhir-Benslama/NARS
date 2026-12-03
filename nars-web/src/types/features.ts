@@ -128,6 +128,10 @@ export interface NamingPanelFeatureData extends CommonFields {
   type: "namingPanels"
   lat?: number
   lng?: number
+  /** Phase key of the feature this panel was generated from (districts, roads, ...). */
+  sourcePhaseKey?: FeatureTypeKey
+  /** Subtype key of the source feature (e.g. primary_road, school). */
+  sourceSubtypeKey?: string
 }
 
 export type FeatureDataByType =

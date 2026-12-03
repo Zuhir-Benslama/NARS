@@ -95,6 +95,11 @@ export function buildGeoJsonFeature(
       if (pointProperties.circleRadius == null) pointProperties.circleRadius = 10
       if (pointProperties.textColor == null) pointProperties.textColor = "#000000"
     }
+    if (phase.key === "namingPanels") {
+      if (pointProperties.circleColor == null) pointProperties.circleColor = phase.color
+      if (pointProperties.circleRadius == null) pointProperties.circleRadius = 9
+      if (pointProperties.textColor == null) pointProperties.textColor = "#2d3436"
+    }
     return {
       type: "Feature" as const,
       geometry: featureDataToGeometry(data, "marker"),

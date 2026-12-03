@@ -520,5 +520,9 @@
   "label_area_type": "نوع المجال",
   "label_sector": "القطاع",
   "label_building_type": "نوع المبنى",
-  "map_road_turn_too_sharp": "Road must not turn 90° or more."
+  "map_road_turn_too_sharp": "Road must not turn 90° or more.",
+  "naming_panel_parent_roads": "طريق",
+  "naming_panel_parent_districts": "حي",
+  "naming_panel_parent_publicBuildings": "مبنى عام",
+  "naming_panel_parent_publicSpaces": "مساحة عامة"
 }

@@ -520,5 +520,9 @@
   "label_area_type": "Area Type",
   "label_sector": "Sector",
   "label_building_type": "Building Type",
-  "map_road_turn_too_sharp": "Road must not turn 90° or more."
+  "map_road_turn_too_sharp": "Road must not turn 90° or more.",
+  "naming_panel_parent_roads": "Road",
+  "naming_panel_parent_districts": "District",
+  "naming_panel_parent_publicBuildings": "Public building",
+  "naming_panel_parent_publicSpaces": "Public space"
 }

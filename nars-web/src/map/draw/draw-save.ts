@@ -128,6 +128,10 @@ export function getFeatureStyle(
     style.circleColor = phase.color
     style.circleRadius = 10
     style.textColor = "#000000"
+  } else if (phase.key === "namingPanels") {
+    style.circleColor = phase.color
+    style.circleRadius = 9
+    style.textColor = "#2d3436"
   }
 
   return style

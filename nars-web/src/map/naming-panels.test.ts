@@ -61,9 +61,19 @@ describe("generateNamingPanels", () => {
 
     expect(mockApiFetch).toHaveBeenCalledTimes(3)
     const body = JSON.parse((mockApiFetch.mock.calls[0][1] as { body: string }).body)
-    expect(body).toMatchObject({ type: "naming_panel", layer: "naming_panel", label: "D1" })
+    expect(body).toMatchObject({
+      type: "naming_panel",
+      layer: "naming_panel",
+    })
+    expect(body.data).toMatchObject({
+      sourcePhaseKey: "districts",
+    })
+    expect(body.label.toLowerCase()).toContain("district")
+    expect(body.label).toContain("D1")
     const panel = store.$state.namingPanels[0]
     expect(panel.dbId).toBe("db-panel-1")
+    expect(panel.data.label.toLowerCase()).toContain("district")
+    expect(panel.data.label).toContain("D1")
   })
 
   it("excludes panels from store when persistence fails", async () => {
@@ -106,11 +116,44 @@ describe("generateNamingPanels", () => {
 
     expect(mockBatchAdd).toHaveBeenCalledTimes(1)
     const added = mockBatchAdd.mock.calls[0][0] as {
-      properties: { phaseKey: string; label: string }
+      properties: { phaseKey: string; label: string; circleRadius?: number }
     }[]
     const panelLabels = added.map((f) => f.properties.label).sort()
-    expect(panelLabels).toEqual(["D1", "D1", "D1", "R1", "R1"])
+    expect(panelLabels).toHaveLength(5)
+    expect(panelLabels.filter((l) => l.includes("D1"))).toHaveLength(3)
+    expect(panelLabels.filter((l) => l.includes("R1"))).toHaveLength(2)
+    expect(
+      panelLabels.every(
+        (l) => l.toLowerCase().includes("district") || l.toLowerCase().includes("road"),
+      ),
+    ).toBe(true)
+    expect(added.every((f) => f.properties.circleRadius === 9)).toBe(true)
     expect(store.$state.namingPanels.length).toBe(5)
+  })
+
+  it("uses the source subtype in the panel label when present", async () => {
+    const store = useLayerStore()
+    store.addFeature("roads", {
+      id: "r-typed",
+      dbId: "r-typed",
+      type: "line",
+      data: {
+        type: "roads",
+        label: "R2",
+        roadTypeKey: "street",
+        coordinates: [
+          { lat: 36.002, lng: 127.0 },
+          { lat: 36.0025, lng: 127.0 },
+        ],
+      },
+    } as LayerEntry)
+
+    await generateNamingPanels()
+
+    const added = mockBatchAdd.mock.calls[0][0] as { properties: { label: string } }[]
+    expect(added.length).toBeGreaterThan(0)
+    expect(added.every((f) => f.properties.label.includes("Street"))).toBe(true)
+    expect(added.every((f) => f.properties.label.includes("R2"))).toBe(true)
   })
 
   it("dedupes panels within the threshold distance", async () => {

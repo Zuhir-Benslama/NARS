@@ -18,6 +18,7 @@ import { ROUNDABOUTS_CONFIG } from "../../config"
 const areasPhase = PHASES[0]
 const roundaboutsPhase = PHASES.find((p: Phase) => p.key === "roundabouts")!
 const roadPhase = PHASES.find((p: Phase) => p.key === "roads")!
+const namingPanelsPhase = PHASES.find((p: Phase) => p.key === "namingPanels")!
 
 function data(overrides: Partial<FeatureData> = {}): FeatureData {
   return {
@@ -104,6 +105,23 @@ describe("buildGeoJsonFeature", () => {
     expect(result!.properties.label).toBe("City Center")
     expect(result!.properties.fillOpacity).toBe(ROUNDABOUTS_CONFIG.cityCenterFillOpacity)
     expect(result!.properties.lineColor).toBe(ROUNDABOUTS_COLOR)
+  })
+
+  it("combines the naming panel source name with its subtype", () => {
+    const result = buildGeoJsonFeature(
+      "db-np",
+      data({
+        type: "namingPanels",
+        label: "R1",
+        lat: 10,
+        lng: 20,
+        sourcePhaseKey: "roads",
+        sourceSubtypeKey: "street",
+      } as FeatureData),
+      namingPanelsPhase,
+    )
+    expect(result).not.toBeNull()
+    expect(result!.properties.label).toBe("Street R1")
   })
 
   it("builds a Point for roundabouts without radius", () => {

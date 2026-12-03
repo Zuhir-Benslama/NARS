@@ -13,7 +13,8 @@ import { useLayerStore } from "../stores/layerStore"
 import { useFeaturesStore } from "../stores/featuresStore"
 import { debugError, debugWarn } from "../utils/debug"
 import { saveToDatabase } from "./features/feature-persistence"
-import type { NamingPanelFeatureData, LayerEntry, LatLng } from "../types"
+import { namingPanelDisplayLabel } from "./features/feature-labels"
+import type { FeatureData, NamingPanelFeatureData, LayerEntry, LatLng } from "../types"
 import type { MaplibreFeature } from "./core/state"
 import { PHASES } from "../phases"
 
@@ -106,16 +107,46 @@ export async function generateNamingPanels(): Promise<void> {
   const pendingPanels: LayerEntry[] = []
   const maplibreFeatures: MaplibreFeature[] = []
 
-  const place = (label: string, lat: number, lng: number, color: string): void => {
+  const place = (
+    source: FeatureData & { label: string },
+    lat: number,
+    lng: number,
+    color: string,
+  ): void => {
     if (nearExisting({ lat, lng }, placed)) return
     placed.push({ lat, lng })
 
+    const sourcePhaseKey = source.type as NamingPanelFeatureData["sourcePhaseKey"]
+    const sourceSubtypeKey =
+      "areaTypeKey" in source
+        ? source.areaTypeKey
+        : "districtTypeKey" in source
+          ? source.districtTypeKey
+          : "roadTypeKey" in source
+            ? source.roadTypeKey
+            : "buildingTypeKey" in source
+              ? source.buildingTypeKey
+              : "spaceTypeKey" in source
+                ? source.spaceTypeKey
+                : "roundaboutsTypeKey" in source
+                  ? source.roundaboutsTypeKey
+                  : undefined
+
     const data: NamingPanelFeatureData = {
       type: "namingPanels",
-      label,
+      label: source.label,
+      labelAr: source.labelAr,
+      labelFr: source.labelFr,
+      labelEn: source.labelEn,
+      labelLatin: source.labelLatin,
       lat,
       lng,
+      sourcePhaseKey,
+      sourceSubtypeKey,
     }
+    // Show the source name together with its type/subtype (e.g. "District D1").
+    const label = namingPanelDisplayLabel(data)
+    data.label = label
 
     const layerEntry: LayerEntry = {
       id: `panel_${Date.now()}_${crypto.randomUUID().slice(0, 8)}`,
@@ -134,8 +165,8 @@ export async function generateNamingPanels(): Promise<void> {
         label,
         geomType: "Point",
         circleColor: color,
-        circleRadius: 6,
-        textColor: "#333333",
+        circleRadius: 9,
+        textColor: "#2d3436",
       },
     })
   }
@@ -143,7 +174,7 @@ export async function generateNamingPanels(): Promise<void> {
   for (const e of state.districts || []) {
     if (e.data.coordinates) {
       for (const v of polygonVertices(e.data.coordinates)) {
-        place(e.data.label, v.lat, v.lng, PANEL_COLORS.districts)
+        place(e.data, v.lat, v.lng, PANEL_COLORS.districts)
       }
     }
   }
@@ -151,7 +182,7 @@ export async function generateNamingPanels(): Promise<void> {
   for (const e of state.roads || []) {
     if (e.data.coordinates && e.data.coordinates.length >= 2) {
       for (const v of roadStations(e.data.coordinates)) {
-        place(e.data.label, v.lat, v.lng, PANEL_COLORS.roads)
+        place(e.data, v.lat, v.lng, PANEL_COLORS.roads)
       }
     }
   }
@@ -159,14 +190,14 @@ export async function generateNamingPanels(): Promise<void> {
   for (const e of state.publicBuildings || []) {
     if (e.data.coordinates && e.data.coordinates.length > 0) {
       const v = firstVertex(e.data.coordinates)
-      if (v) place(e.data.label, v.lat, v.lng, PANEL_COLORS.publicBuildings)
+      if (v) place(e.data, v.lat, v.lng, PANEL_COLORS.publicBuildings)
     }
   }
 
   for (const e of state.publicSpaces || []) {
     if (e.data.coordinates && e.data.coordinates.length > 0) {
       const v = firstVertex(e.data.coordinates)
-      if (v) place(e.data.label, v.lat, v.lng, PANEL_COLORS.publicSpaces)
+      if (v) place(e.data, v.lat, v.lng, PANEL_COLORS.publicSpaces)
     }
   }
 

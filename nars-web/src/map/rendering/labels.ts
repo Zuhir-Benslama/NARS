@@ -8,6 +8,159 @@ import { debugLog } from "../../utils/debug"
 
 const KNOWN_PHASE_KEYS = PHASES.map((p) => p.key)
 
+function isNamingPanelExpr(): maplibregl.ExpressionSpecification {
+  return ["==", ["get", "phaseKey"], "namingPanels"]
+}
+
+function dimmedOpacityExpr(
+  normal: number | maplibregl.ExpressionSpecification,
+  dimmed: number,
+): maplibregl.ExpressionSpecification {
+  return [
+    "case",
+    isNamingPanelExpr(),
+    normal,
+    dimmed,
+  ] as unknown as maplibregl.ExpressionSpecification
+}
+
+function applyNamingPanelEmphasis(map: maplibregl.Map, emphasize: boolean): void {
+  // Keep naming panels above road endpoint markers and all other feature layers.
+  for (const layerId of ["nars-point", "nars-point-label"]) {
+    if (map.getLayer(layerId)) {
+      try {
+        map.moveLayer(layerId)
+      } catch {
+        /* layer order is best-effort */
+      }
+    }
+  }
+
+  const opacityByLayer: Record<
+    string,
+    [string, number | maplibregl.ExpressionSpecification, number]
+  > = {
+    "nars-polygon-fill": ["fill-opacity", ["get", "fillOpacity"], 0.03],
+    "nars-polygon-stroke": ["line-opacity", 1, 0.15],
+    "nars-polygon-label": ["text-opacity", 1, 0.12],
+    "nars-line": ["line-opacity", 1, 0.15],
+    "nars-line-label": ["text-opacity", 1, 0.12],
+    "nars-point": ["circle-opacity", 1, 0.18],
+    "nars-point-label": ["text-opacity", 1, 0.2],
+  }
+  const strokeOpacityByLayer: Record<string, [number, number]> = {
+    "nars-polygon-stroke": [1, 0.15],
+    "nars-line": [1, 0.15],
+    "nars-point": [1, 0.2],
+  }
+
+  // Road endpoint markers are visually noisy during naming-panels editing.
+  const endpointOpacityByLayer: Record<string, [string, number, number]> = {
+    "nars-endpoint-start": ["circle-opacity", 1, 0.08],
+    "nars-endpoint-end": ["circle-opacity", 1, 0.08],
+    "nars-endpoint-start-label": ["text-opacity", 1, 0.15],
+    "nars-endpoint-end-label": ["text-opacity", 1, 0.15],
+  }
+
+  for (const [layerId, [prop, normal, dimmed]] of Object.entries(opacityByLayer)) {
+    if (!map.getLayer(layerId)) continue
+    try {
+      map.setPaintProperty(
+        layerId,
+        prop as never,
+        (emphasize ? dimmedOpacityExpr(normal, dimmed) : normal) as never,
+      )
+    } catch {
+      /* style may not support this property in current context */
+    }
+  }
+
+  for (const [layerId, [normal, dimmed]] of Object.entries(strokeOpacityByLayer)) {
+    if (!map.getLayer(layerId)) continue
+    try {
+      map.setPaintProperty(
+        layerId,
+        "circle-stroke-opacity" as never,
+        (emphasize ? dimmedOpacityExpr(normal, dimmed) : normal) as never,
+      )
+    } catch {
+      /* not a circle layer */
+    }
+  }
+
+  for (const [layerId, [prop, normal, dimmed]] of Object.entries(endpointOpacityByLayer)) {
+    if (!map.getLayer(layerId)) continue
+    try {
+      map.setPaintProperty(layerId, prop as never, (emphasize ? dimmed : normal) as never)
+    } catch {
+      /* layer may not support this property */
+    }
+  }
+
+  for (const layerId of ["nars-endpoint-start", "nars-endpoint-end"]) {
+    if (!map.getLayer(layerId)) continue
+    try {
+      map.setPaintProperty(
+        layerId,
+        "circle-stroke-opacity" as never,
+        (emphasize ? 0.08 : 1) as never,
+      )
+    } catch {
+      /* not a circle layer */
+    }
+  }
+
+  if (map.getLayer("nars-point")) {
+    try {
+      map.setPaintProperty(
+        "nars-point",
+        "circle-radius",
+        (emphasize
+          ? [
+              "case",
+              isNamingPanelExpr(),
+              ["interpolate", ["linear"], ["zoom"], 12, 6, 16, 10],
+              ["interpolate", ["linear"], ["zoom"], 12, 4, 16, 8],
+            ]
+          : ["interpolate", ["linear"], ["zoom"], 12, 4, 16, 8]) as never,
+      )
+      map.setPaintProperty(
+        "nars-point",
+        "circle-stroke-width",
+        (emphasize
+          ? ["case", isNamingPanelExpr(), 2.5, ["interpolate", ["linear"], ["zoom"], 12, 1, 16, 2]]
+          : ["interpolate", ["linear"], ["zoom"], 12, 1, 16, 2]) as never,
+      )
+    } catch {
+      /* paint update failed */
+    }
+  }
+
+  if (map.getLayer("nars-point-label")) {
+    try {
+      map.setPaintProperty(
+        "nars-point-label",
+        "text-halo-width",
+        (emphasize ? ["case", isNamingPanelExpr(), 2.5, 1] : 1) as never,
+      )
+      map.setLayoutProperty(
+        "nars-point-label",
+        "text-size",
+        (emphasize
+          ? [
+              "case",
+              isNamingPanelExpr(),
+              ["interpolate", ["linear"], ["zoom"], 12, 10, 16, 13],
+              ["interpolate", ["linear"], ["zoom"], 12, 8, 16, 10],
+            ]
+          : ["interpolate", ["linear"], ["zoom"], 12, 8, 16, 10]) as never,
+      )
+    } catch {
+      /* layout/paint update failed */
+    }
+  }
+}
+
 export function refreshLayerVisibility(): void {
   const appStore = useAppStore()
   const currentPhaseKey = PHASES[appStore.currentPhase]?.key
@@ -16,6 +169,7 @@ export function refreshLayerVisibility(): void {
   if (!map) return
 
   const visibleLayers = getVisiblePhaseKeys(currentPhaseKey ?? "")
+  const emphasizeNamingPanels = currentPhaseKey === "namingPanels"
   const phaseFilter =
     visibleLayers.length === 1
       ? ["==", ["get", "phaseKey"], visibleLayers[0]]
@@ -69,6 +223,8 @@ export function refreshLayerVisibility(): void {
     }
   }
 
+  applyNamingPanelEmphasis(map, emphasizeNamingPanels)
+
   // Endpoint markers sit on top of the road polyline, so they should be
   // visible in every phase where the road polyline itself is visible.
   const showEndpoints = visibleLayers.includes("roads")
@@ -80,7 +236,11 @@ export function refreshLayerVisibility(): void {
   ]
   for (const layerId of endpointLayers) {
     if (map.getLayer(layerId)) {
-      map.setLayoutProperty(layerId, "visibility", showEndpoints ? "visible" : "none")
+      map.setLayoutProperty(
+        layerId,
+        "visibility",
+        showEndpoints || emphasizeNamingPanels ? "visible" : "none",
+      )
     }
   }
 }
