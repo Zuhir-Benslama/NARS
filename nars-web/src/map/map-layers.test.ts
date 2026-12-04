@@ -51,7 +51,7 @@ describe("initSources", () => {
 
     mod.initSources()
 
-    expect(map.addSource).toHaveBeenCalledTimes(6)
+    expect(map.addSource).toHaveBeenCalledTimes(8)
     for (const name of [
       "boundaries",
       "scattered",
@@ -59,6 +59,8 @@ describe("initSources", () => {
       "selection",
       "endpoints",
       "drafts",
+      "panel-labels",
+      "panel-leaders",
     ]) {
       expect(map.addSource).toHaveBeenCalledWith(name, {
         type: "geojson",
@@ -113,5 +115,7 @@ describe("addFeatureLayers / addEndpointLayers", () => {
     const calls = map.addLayer.mock.calls
     expect(calls.some((c) => (c[0] as { id: string })?.id === "nars-polygon-fill")).toBe(true)
     expect(calls.some((c) => (c[0] as { id: string })?.id === "nars-point-label")).toBe(true)
+    expect(calls.some((c) => (c[0] as { id: string })?.id === "nars-panel-label")).toBe(true)
+    expect(calls.some((c) => (c[0] as { id: string })?.id === "nars-panel-leader")).toBe(true)
   })
 })

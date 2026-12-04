@@ -5,6 +5,11 @@ import { useAppStore } from "../../stores/appStore"
 import type * as maplibregl from "maplibre-gl"
 import { getCtx } from "../core/state"
 import { debugLog } from "../../utils/debug"
+import {
+  PANEL_LABEL_LAYER_ID,
+  PANEL_LEADER_LAYER_ID,
+  scheduleNamingPanelLabels,
+} from "./panel-labels"
 
 const KNOWN_PHASE_KEYS = PHASES.map((p) => p.key)
 
@@ -25,8 +30,15 @@ function dimmedOpacityExpr(
 }
 
 function applyNamingPanelEmphasis(map: maplibregl.Map, emphasize: boolean): void {
-  // Keep naming panels above road endpoint markers and all other feature layers.
-  for (const layerId of ["nars-point", "nars-point-label"]) {
+  // Keep naming panels above road endpoint markers and all other feature
+  // layers. Leaders sit under the dots, and offset labels sit on top.
+  const visualOrder = [
+    PANEL_LEADER_LAYER_ID,
+    "nars-point",
+    "nars-point-label",
+    PANEL_LABEL_LAYER_ID,
+  ]
+  for (const layerId of visualOrder) {
     if (map.getLayer(layerId)) {
       try {
         map.moveLayer(layerId)
@@ -36,30 +48,41 @@ function applyNamingPanelEmphasis(map: maplibregl.Map, emphasize: boolean): void
     }
   }
 
+  // Offset labels/leaders only exist while the naming-panels phase is active.
+  for (const layerId of [PANEL_LABEL_LAYER_ID, PANEL_LEADER_LAYER_ID]) {
+    if (!map.getLayer(layerId)) continue
+    try {
+      map.setLayoutProperty(layerId, "visibility", emphasize ? "visible" : "none")
+    } catch {
+      /* layer may not support visibility in this context */
+    }
+  }
+
   const opacityByLayer: Record<
     string,
     [string, number | maplibregl.ExpressionSpecification, number]
   > = {
-    "nars-polygon-fill": ["fill-opacity", ["get", "fillOpacity"], 0.03],
-    "nars-polygon-stroke": ["line-opacity", 1, 0.15],
-    "nars-polygon-label": ["text-opacity", 1, 0.12],
-    "nars-line": ["line-opacity", 1, 0.15],
-    "nars-line-label": ["text-opacity", 1, 0.12],
-    "nars-point": ["circle-opacity", 1, 0.18],
-    "nars-point-label": ["text-opacity", 1, 0.2],
+    "nars-polygon-fill": ["fill-opacity", ["get", "fillOpacity"], 0.08],
+    "nars-polygon-stroke": ["line-opacity", 1, 0.3],
+    "nars-polygon-label": ["text-opacity", 1, 0.3],
+    "nars-line": ["line-opacity", 1, 0.3],
+    "nars-line-label": ["text-opacity", 1, 0.3],
+    "nars-point": ["circle-opacity", 1, 0.4],
+    "nars-point-label": ["text-opacity", 1, 0.4],
   }
   const strokeOpacityByLayer: Record<string, [number, number]> = {
-    "nars-polygon-stroke": [1, 0.15],
-    "nars-line": [1, 0.15],
-    "nars-point": [1, 0.2],
+    "nars-polygon-stroke": [1, 0.3],
+    "nars-line": [1, 0.3],
+    "nars-point": [1, 0.4],
   }
 
-  // Road endpoint markers are visually noisy during naming-panels editing.
+  // Road endpoint markers stay quieter than the panels, but remain readable
+  // as context while naming panels are edited.
   const endpointOpacityByLayer: Record<string, [string, number, number]> = {
-    "nars-endpoint-start": ["circle-opacity", 1, 0.08],
-    "nars-endpoint-end": ["circle-opacity", 1, 0.08],
-    "nars-endpoint-start-label": ["text-opacity", 1, 0.15],
-    "nars-endpoint-end-label": ["text-opacity", 1, 0.15],
+    "nars-endpoint-start": ["circle-opacity", 1, 0.25],
+    "nars-endpoint-end": ["circle-opacity", 1, 0.25],
+    "nars-endpoint-start-label": ["text-opacity", 1, 0.35],
+    "nars-endpoint-end-label": ["text-opacity", 1, 0.35],
   }
 
   for (const [layerId, [prop, normal, dimmed]] of Object.entries(opacityByLayer)) {
@@ -103,7 +126,7 @@ function applyNamingPanelEmphasis(map: maplibregl.Map, emphasize: boolean): void
       map.setPaintProperty(
         layerId,
         "circle-stroke-opacity" as never,
-        (emphasize ? 0.08 : 1) as never,
+        (emphasize ? 0.25 : 1) as never,
       )
     } catch {
       /* not a circle layer */
@@ -213,12 +236,31 @@ export function refreshLayerVisibility(): void {
         const pointFilter = [
           "all",
           ["==", ["geometry-type"], geomType],
-          ["any", ["!=", ["get", "phaseKey"], "houseEntrances"], phaseScopedFilter],
+          [
+            "any",
+            // Other point markers stay visible in every phase, but house
+            // entrances and naming-panel dots follow their phase matrix.
+            [
+              "all",
+              ["!=", ["get", "phaseKey"], "houseEntrances"],
+              ["!=", ["get", "phaseKey"], "namingPanels"],
+            ],
+            phaseScopedFilter,
+          ],
         ]
         map.setFilter(layerId, pointFilter as maplibregl.FilterSpecification)
         continue
       }
-      const combinedFilter = ["all", ["==", ["geometry-type"], geomType], phaseScopedFilter]
+      const combinedFilter =
+        layerId === "nars-point-label"
+          ? [
+              "all",
+              ["==", ["geometry-type"], geomType],
+              phaseScopedFilter,
+              // Panel names are drawn by the collision-aware offset layer.
+              ["!=", ["get", "phaseKey"], "namingPanels"],
+            ]
+          : ["all", ["==", ["geometry-type"], geomType], phaseScopedFilter]
       map.setFilter(layerId, combinedFilter as maplibregl.FilterSpecification)
     }
   }
@@ -243,4 +285,7 @@ export function refreshLayerVisibility(): void {
       )
     }
   }
+
+  // Phase, data and style changes can all invalidate the label/leader layout.
+  scheduleNamingPanelLabels()
 }

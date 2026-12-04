@@ -2,6 +2,12 @@ import type * as maplibregl from "maplibre-gl"
 import { getCtx } from "./core/state"
 import { debugLog } from "../utils/debug"
 import { addBoundaryClickEvents } from "./map-boundary"
+import {
+  PANEL_LABEL_LAYER_ID,
+  PANEL_LABEL_SOURCE_ID,
+  PANEL_LEADER_LAYER_ID,
+  PANEL_LEADER_SOURCE_ID,
+} from "./rendering/panel-labels"
 
 function getGeoJSON(map: maplibregl.Map, id: string): maplibregl.GeoJSONSource {
   const source = map.getSource(id)
@@ -171,6 +177,55 @@ const FEATURE_LAYERS: maplibregl.LayerSpecification[] = [
       "text-halo-width": 1,
     },
   },
+  // Leader lines connect an offset naming-panel label back to its dot. The
+  // dots themselves stay in the `features` source (and never move); labels and
+  // leaders are separate because their positions are recomputed in screen
+  // space whenever the viewport changes.
+  {
+    id: PANEL_LEADER_LAYER_ID,
+    type: "line",
+    source: PANEL_LEADER_SOURCE_ID,
+    layout: {
+      visibility: "none",
+      "line-cap": "round",
+      "line-join": "round",
+    },
+    paint: {
+      "line-color": ["coalesce", ["get", "color"], "#27ae60"],
+      "line-width": ["interpolate", ["linear"], ["zoom"], 12, 0.8, 16, 1.4],
+      "line-opacity": 0.75,
+    },
+  },
+  {
+    id: PANEL_LABEL_LAYER_ID,
+    type: "symbol",
+    source: PANEL_LABEL_SOURCE_ID,
+    layout: {
+      visibility: "none",
+      "text-field": ["get", "label"],
+      // Must match `panelLabelFontSize()` in rendering/panel-labels.ts — the
+      // placement code measures text with exactly this size.
+      "text-size": ["interpolate", ["linear"], ["zoom"], 12, 10, 16, 13],
+      "text-font": ["Open Sans Regular", "Arial Unicode MS Regular"],
+      "text-anchor": "center",
+      // The layout measures a single line and reserves a matching box, so
+      // prevent MapLibre from wrapping long names onto a second line.
+      "text-max-width": 100,
+      // Placement is handled by our own screen-space layout, so MapLibre must
+      // draw every label exactly where it was given and never cull or move it.
+      "text-allow-overlap": true,
+      "text-ignore-placement": true,
+      "text-optional": false,
+      // Keep labels upright and screen-aligned while the map is pitched.
+      "text-pitch-alignment": "viewport",
+      "text-rotation-alignment": "viewport",
+    },
+    paint: {
+      "text-color": ["coalesce", ["get", "textColor"], "#2d3436"],
+      "text-halo-color": "#ffffff",
+      "text-halo-width": 2,
+    },
+  },
 ]
 
 const ENDPOINT_LAYERS: Array<{ type: "start" | "end"; layers: maplibregl.LayerSpecification[] }> = [
@@ -254,7 +309,16 @@ export function initSources(): void {
   const ctx = getCtx()
   const map = ctx.map
 
-  for (const name of ["boundaries", "scattered", "features", "selection", "endpoints", "drafts"]) {
+  for (const name of [
+    "boundaries",
+    "scattered",
+    "features",
+    "selection",
+    "endpoints",
+    "drafts",
+    PANEL_LABEL_SOURCE_ID,
+    PANEL_LEADER_SOURCE_ID,
+  ]) {
     if (!map.getSource(name)) {
       map.addSource(name, {
         type: "geojson",

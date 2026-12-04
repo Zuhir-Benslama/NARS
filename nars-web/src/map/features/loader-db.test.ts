@@ -179,6 +179,59 @@ describe("loader-db", () => {
     expect(data).not.toHaveProperty("cityCenterTypeKey")
   })
 
+  it("infers a legacy naming panel from its label before polygon containment", async () => {
+    // The panel sits inside the district polygon but belongs to the road that
+    // runs through it. The old inference checked districts first and mislabelled
+    // every road/building panel inside a district as a district panel.
+    const features = [
+      {
+        id: "district-1",
+        layer: "district",
+        data: {
+          type: "districts",
+          label: "D1",
+          coordinates: [
+            { lat: 0, lng: 0 },
+            { lat: 0, lng: 1 },
+            { lat: 1, lng: 1 },
+            { lat: 1, lng: 0 },
+            { lat: 0, lng: 0 },
+          ],
+        },
+        geometry: null,
+      },
+      {
+        id: "road-1",
+        layer: "street",
+        data: {
+          type: "roads",
+          label: "Main St",
+          coordinates: [
+            { lat: 0.5, lng: 0 },
+            { lat: 0.5, lng: 1 },
+          ],
+        },
+        geometry: null,
+      },
+      {
+        id: "panel-1",
+        layer: "naming_panel",
+        data: { type: "naming_panel", label: "Main St", lat: 0.5, lng: 0.5 },
+        geometry: null,
+      },
+    ]
+    mockApiFetch.mockResolvedValue({ ok: true, json: () => Promise.resolve(features) })
+    mockGetFeatureType.mockReturnValue("geojson")
+    mockBuildGeoJsonFeature.mockReturnValue(null)
+
+    await loadFromDatabase()
+
+    const { useLayerStore } = await import("../../stores/layerStore")
+    const data = useLayerStore().getFeature("panel-1")?.data as
+      { sourcePhaseKey?: string } | undefined
+    expect(data?.sourcePhaseKey).toBe("roads")
+  })
+
   it("handles scattered features", async () => {
     const feature = {
       id: "2",

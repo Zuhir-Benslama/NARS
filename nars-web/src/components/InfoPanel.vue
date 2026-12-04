@@ -3,21 +3,30 @@
     <div class="info-title">
       {{ t("info_title") }}
     </div>
+    <!-- Keep this list in PHASES order so the menu mirrors the phase bar. -->
     <div class="info-item">
       ⬟ {{ t("info_areas") }}:
       <span>{{ counts.areas }}</span>
-    </div>
-    <div class="info-item">
-      📍 {{ t("info_roundabouts") }}:
-      <span>{{ roundaboutsStatus }}</span>
     </div>
     <div class="info-item">
       🏘️ {{ t("info_districts") }}:
       <span>{{ counts.districts }}</span>
     </div>
     <div class="info-item">
+      📍 {{ t("info_roundabouts") }}:
+      <span>{{ roundaboutsStatus }}</span>
+    </div>
+    <div class="info-item">
       🛣️ {{ t("info_roads") }}:
       <span>{{ counts.roads }}</span>
+    </div>
+    <div class="info-item">
+      🏛️ {{ t("info_public_buildings") }}:
+      <span>{{ counts.publicBuildings }}</span>
+    </div>
+    <div class="info-item">
+      🌳 {{ t("info_public_spaces") }}:
+      <span>{{ counts.publicSpaces }}</span>
     </div>
     <div class="info-item">
       🚪 {{ t("info_main_entrances") }}:
@@ -28,12 +37,8 @@
       <span>{{ counts.secondaryEntrances }}</span>
     </div>
     <div class="info-item">
-      🏛️ {{ t("info_public_buildings") }}:
-      <span>{{ counts.publicBuildings }}</span>
-    </div>
-    <div class="info-item">
-      🌳 {{ t("info_public_spaces") }}:
-      <span>{{ counts.publicSpaces }}</span>
+      🏷️ {{ t("info_naming_panels") }}:
+      <span>{{ counts.namingPanels }}</span>
     </div>
   </div>
 </template>

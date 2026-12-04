@@ -10,6 +10,7 @@ import type { MapContext } from "./core/state"
 import { initSources } from "./map-layers"
 import { updateEndpointMarkers } from "./roads/road-directions"
 import { refreshLayerVisibility } from "./rendering/labels"
+import { disposeNamingPanelLabels, initNamingPanelLabels } from "./rendering/panel-labels"
 import { MAP_CONFIG } from "../config"
 import { debugLog, debugWarn } from "../utils/debug"
 import { suppressGeomanFill, ensureGeomanDrawEdgesVisible } from "./edit/edit-mode"
@@ -72,6 +73,7 @@ function buildRasterStyle(
 }
 
 export function resetMapInit(): void {
+  disposeNamingPanelLabels()
   currentActiveStyle = undefined
   _styleSwitchInFlight = false
   _pendingStyleKey = null
@@ -207,6 +209,7 @@ export async function initMap(): Promise<void> {
   }
 
   initSources()
+  initNamingPanelLabels()
 }
 
 function buildGeomanOptions() {

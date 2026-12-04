@@ -132,6 +132,8 @@ export interface NamingPanelFeatureData extends CommonFields {
   sourcePhaseKey?: FeatureTypeKey
   /** Subtype key of the source feature (e.g. primary_road, school). */
   sourceSubtypeKey?: string
+  /** DB id of the source feature, so regeneration can update/remove derived panels. */
+  sourceDbId?: string
 }
 
 export type FeatureDataByType =

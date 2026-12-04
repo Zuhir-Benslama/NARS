@@ -44,6 +44,14 @@ export const useFeaturesStore = defineStore("features", {
       this.updateSource()
     },
 
+    // Remove N features with a single setData instead of one update per id.
+    batchRemove(ids: Iterable<string>) {
+      const remove = new Set(ids)
+      if (remove.size === 0) return
+      this.features = this.features.filter((f) => !remove.has(f.id))
+      this.updateSource()
+    },
+
     // Drop every feature belonging to a phase (e.g. all roads) in one shot —
     // a single setData rebuild instead of one updateSource per removal.
     removeAllPhase(phaseKey: string) {

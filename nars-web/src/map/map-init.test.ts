@@ -54,6 +54,7 @@ vi.mock("@geoman-io/maplibre-geoman-free", () => ({
 
 vi.mock("./core/state", () => ({
   getCtx: () => mockCtx,
+  tryGetCtx: () => mockCtx,
   _setCtx: (ctx: unknown) => {
     Object.assign(mockCtx, ctx)
   },

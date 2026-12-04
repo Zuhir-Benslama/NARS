@@ -6,10 +6,17 @@ vi.mock("../../api", () => ({
 }))
 
 let saveToDatabase: (featureData: any) => Promise<{ ok: boolean; data?: any; error?: string }>
+let updateInDatabase: (
+  dbId: string,
+  featureData: any,
+) => Promise<{ ok: boolean; data?: any; error?: string }>
+let deleteFromDatabase: (dbId: string) => Promise<{ ok: boolean; data?: any; error?: string }>
 
 async function reloadModule() {
   const mod = await import("./feature-persistence")
   saveToDatabase = mod.saveToDatabase
+  updateInDatabase = mod.updateInDatabase
+  deleteFromDatabase = mod.deleteFromDatabase
 }
 
 beforeEach(async () => {
@@ -75,6 +82,68 @@ describe("feature-persistence", () => {
       expect(body.type).toBe("road")
       expect(body.layer).toBe("highway")
       expect(body.label).toBe("Main St")
+    })
+  })
+
+  describe("updateInDatabase", () => {
+    it("sends PUT for a persisted id", async () => {
+      mockApiFetch.mockResolvedValue({ ok: true, json: () => Promise.resolve({}) })
+
+      const result = await updateInDatabase("db-1", { type: "areas", label: "A" } as any)
+
+      expect(result).toEqual({ ok: true, data: { id: "db-1" } })
+      expect(mockApiFetch).toHaveBeenCalledWith(
+        "/api/features/db-1",
+        expect.objectContaining({ method: "PUT" }),
+      )
+    })
+
+    it("retries a local-only entry as a create", async () => {
+      mockApiFetch.mockResolvedValue({ ok: true, json: () => Promise.resolve({ id: "db-new" }) })
+
+      const result = await updateInDatabase("local_abc", { type: "areas", label: "A" } as any)
+
+      expect(result).toEqual({ ok: true, data: { id: "db-new" } })
+      expect(mockApiFetch).toHaveBeenCalledWith(
+        "/api/features",
+        expect.objectContaining({ method: "POST" }),
+      )
+    })
+
+    it("returns ok=false when the update fails", async () => {
+      mockApiFetch.mockRejectedValue(new Error("Network failure"))
+
+      const result = await updateInDatabase("db-1", { type: "areas", label: "A" } as any)
+
+      expect(result.ok).toBe(false)
+      expect(result.error).toBe("err_unknown")
+    })
+  })
+
+  describe("deleteFromDatabase", () => {
+    it("sends DELETE for a persisted id", async () => {
+      mockApiFetch.mockResolvedValue({ ok: true, json: () => Promise.resolve({}) })
+
+      const result = await deleteFromDatabase("db-1")
+
+      expect(result).toEqual({ ok: true, data: { id: "db-1" } })
+      expect(mockApiFetch).toHaveBeenCalledWith("/api/features/db-1", { method: "DELETE" })
+    })
+
+    it("does not call the API for a local-only entry", async () => {
+      const result = await deleteFromDatabase("local_abc")
+
+      expect(result.ok).toBe(true)
+      expect(mockApiFetch).not.toHaveBeenCalled()
+    })
+
+    it("returns ok=false when the delete fails", async () => {
+      mockApiFetch.mockRejectedValue(new Error("Network failure"))
+
+      const result = await deleteFromDatabase("db-1")
+
+      expect(result.ok).toBe(false)
+      expect(result.error).toBe("err_unknown")
     })
   })
 })

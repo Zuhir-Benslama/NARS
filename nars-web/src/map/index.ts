@@ -6,6 +6,7 @@ import { destroyRotationControls } from "./rotation"
 import { registerDrawEvents, destroyDrawEvents } from "./draw/draw-events"
 import { registerGeomanEvents, unregisterGeomanEvents } from "./core/geoman-events"
 import { disposeGeoman, initMap as initMapInstance } from "./map-init"
+import { disposeNamingPanelLabels } from "./rendering/panel-labels"
 import { registerFieldWorkerClick, unregisterFieldWorkerClick } from "./field-click"
 import { removeBoundaryClickEvents } from "./map-boundary"
 
@@ -41,6 +42,7 @@ export async function destroyMap(): Promise<void> {
   unregisterGeomanEvents()
   unregisterFieldWorkerClick()
   removeBoundaryClickEvents()
+  disposeNamingPanelLabels()
   // map.remove() must run before the async geoman disposal so that
   // beforeunload (which calls this function synchronously up to the first
   // await) still removes the WebGL canvas and releases GPU resources.

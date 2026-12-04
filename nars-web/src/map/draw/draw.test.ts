@@ -174,8 +174,12 @@ describe("draw-save.ts", () => {
     })
 
     it("returns default style for unknown phase", () => {
-      const phase = phases.find((p) => p.key === "namingPanels")!
-      const modalResult = { type: "namingPanels" } as ModalResult
+      const phase = {
+        key: "unknownPhase",
+        color: "#9b59b6",
+        drawType: "marker",
+      } as unknown as (typeof phases)[number]
+      const modalResult = { type: "areas" } as ModalResult
       const style = getFeatureStyle(phase, modalResult)
       expect(style.fillColor).toBe("#9b59b6")
       expect(style.fillOpacity).toBe(0.1)
@@ -183,6 +187,15 @@ describe("draw-save.ts", () => {
       expect(style.lineWidth).toBe(2)
       expect(style.circleColor).toBe("#9b59b6")
       expect(style.circleRadius).toBe(8)
+    })
+
+    it("returns the larger namingPanels marker style", () => {
+      const phase = phases.find((p) => p.key === "namingPanels")!
+      const modalResult = { type: "namingPanels" } as ModalResult
+      const style = getFeatureStyle(phase, modalResult)
+      expect(style.circleColor).toBe("#9b59b6")
+      expect(style.circleRadius).toBe(9)
+      expect(style.textColor).toBe("#2d3436")
     })
   })
 })

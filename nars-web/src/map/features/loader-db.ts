@@ -156,6 +156,8 @@ function normalizeLegacyNamingPanels(
   const panels = layerStore.$state.namingPanels || []
   if (panels.length === 0) return
   const byId = new Map(maplibreFeatures.map((f) => [String(f.properties.dbId ?? ""), f]))
+  const sources = collectNamingPanelSources(layerStore)
+  const labelIndex = buildNamingPanelSourceLabelIndex(sources)
 
   for (const panel of panels) {
     const data = panel.data as FeatureDataByType & {
@@ -167,11 +169,7 @@ function normalizeLegacyNamingPanels(
     }
     let srcKey = data.sourcePhaseKey
     if (!srcKey) {
-      const lat = data.lat
-      const lng = data.lng
-      if (typeof lat !== "number" || typeof lng !== "number") continue
-      // Infer by spatial containment/proximity to known source features.
-      srcKey = inferNamingPanelSource(layerStore, lat, lng)
+      srcKey = inferNamingPanelSource(data, sources, labelIndex)
       if (!srcKey) continue
       data.sourcePhaseKey = srcKey
     }
@@ -186,41 +184,161 @@ function normalizeLegacyNamingPanels(
   }
 }
 
-function inferNamingPanelSource(
+type NamingPanelSourceKey = "districts" | "roads" | "publicBuildings" | "publicSpaces"
+
+interface NamingPanelSource {
+  key: NamingPanelSourceKey
+  entry: LayerEntry
+}
+
+const NAMING_PANEL_SOURCE_KEYS: NamingPanelSourceKey[] = [
+  "districts",
+  "roads",
+  "publicBuildings",
+  "publicSpaces",
+]
+
+// Lower wins when two sources are equally close to a legacy panel. More
+// specific features beat the area that contains them.
+const NAMING_PANEL_SOURCE_PRIORITY: Record<NamingPanelSourceKey, number> = {
+  publicBuildings: 0,
+  publicSpaces: 1,
+  roads: 2,
+  districts: 3,
+}
+
+const LEGACY_SOURCE_SNAP_METERS = 3
+
+function collectNamingPanelSources(
   layerStore: ReturnType<typeof useLayerStore>,
+): NamingPanelSource[] {
+  const out: NamingPanelSource[] = []
+  for (const key of NAMING_PANEL_SOURCE_KEYS) {
+    for (const entry of layerStore.$state[key] || []) {
+      out.push({ key, entry })
+    }
+  }
+  return out
+}
+
+function normalizedLabel(value: unknown): string {
+  return typeof value === "string" ? value.trim().toLowerCase() : ""
+}
+
+function labelsForSource(data: FeatureData): string[] {
+  const labels = new Set<string>()
+  for (const value of [data.label, data.labelAr, data.labelFr, data.labelEn, data.labelLatin]) {
+    const normalized = normalizedLabel(value)
+    if (normalized) labels.add(normalized)
+  }
+  // Legacy panels generated before source metadata existed may already show
+  // the display form ("District D1") rather than the raw source name ("D1").
+  const display = normalizedLabel(namingPanelDisplayLabel(data))
+  if (display) labels.add(display)
+  return [...labels]
+}
+
+function buildNamingPanelSourceLabelIndex(
+  sources: NamingPanelSource[],
+): Map<string, NamingPanelSource[]> {
+  const index = new Map<string, NamingPanelSource[]>()
+  for (const source of sources) {
+    for (const label of labelsForSource(source.entry.data)) {
+      const list = index.get(label)
+      if (list) list.push(source)
+      else index.set(label, [source])
+    }
+  }
+  return index
+}
+
+function distanceToSourceMeters(lat: number, lng: number, source: NamingPanelSource): number {
+  const data = source.entry.data
+  const point = data as { lat?: unknown; lng?: unknown }
+  if (typeof point.lat === "number" && typeof point.lng === "number") {
+    return distPointToSegmentMeters(lat, lng, point.lat, point.lng, point.lat, point.lng)
+  }
+
+  const coords = data.coordinates
+  if (!coords || coords.length === 0) return Infinity
+  if (coords.length === 1) {
+    return distPointToSegmentMeters(
+      lat,
+      lng,
+      coords[0].lat,
+      coords[0].lng,
+      coords[0].lat,
+      coords[0].lng,
+    )
+  }
+
+  let best = Infinity
+  for (let i = 0; i < coords.length - 1; i++) {
+    const a = coords[i]
+    const b = coords[i + 1]
+    best = Math.min(best, distPointToSegmentMeters(lat, lng, a.lat, a.lng, b.lat, b.lng))
+  }
+
+  if (source.key !== "roads" && coords.length >= 3) {
+    const ring = coords.map((c) => [c.lng, c.lat] as [number, number])
+    if (pointInRing([lng, lat], ring)) return 0
+    const first = coords[0]
+    const last = coords[coords.length - 1]
+    if (first.lat !== last.lat || first.lng !== last.lng) {
+      best = Math.min(
+        best,
+        distPointToSegmentMeters(lat, lng, last.lat, last.lng, first.lat, first.lng),
+      )
+    }
+  }
+
+  return best
+}
+
+function pickNamingPanelSource(
+  sources: NamingPanelSource[],
   lat: number,
   lng: number,
+  maxDistance = Infinity,
+): NamingPanelSource | undefined {
+  let best: NamingPanelSource | undefined
+  let bestDist = maxDistance
+  let bestPriority = Infinity
+
+  for (const source of sources) {
+    const dist = distanceToSourceMeters(lat, lng, source)
+    if (dist > maxDistance + 1e-9) continue
+    const priority = NAMING_PANEL_SOURCE_PRIORITY[source.key]
+    if (dist < bestDist - 1e-6 || (Math.abs(dist - bestDist) <= 1e-6 && priority < bestPriority)) {
+      best = source
+      bestDist = dist
+      bestPriority = priority
+    }
+  }
+  return best
+}
+
+function inferNamingPanelSource(
+  data: FeatureData & { lat?: number; lng?: number },
+  sources: NamingPanelSource[],
+  labelIndex: Map<string, NamingPanelSource[]>,
 ): FeatureTypeKey | undefined {
-  const pt = [lng, lat] as [number, number]
-  // Districts/public spaces/public buildings: point in polygon
-  const polygonSources: Array<[FeatureTypeKey, LayerEntry[]]> = [
-    ["districts", layerStore.$state.districts || []],
-    ["publicSpaces", layerStore.$state.publicSpaces || []],
-    ["publicBuildings", layerStore.$state.publicBuildings || []],
-  ]
-  for (const [key, entries] of polygonSources) {
-    for (const e of entries) {
-      const coords = e.data.coordinates
-      if (!coords || coords.length < 3) continue
-      const ring = coords.map((c) => [c.lng, c.lat] as [number, number])
-      if (pointInRing(pt, ring)) return key
-    }
+  const lat = data.lat
+  const lng = data.lng
+  if (typeof lat !== "number" || typeof lng !== "number") return undefined
+
+  const matched = new Set<NamingPanelSource>()
+  for (const label of labelsForSource(data)) {
+    for (const source of labelIndex.get(label) ?? []) matched.add(source)
   }
-  // Roads: near line
-  let bestRoadDist = Infinity
-  const roads = layerStore.$state.roads || []
-  for (const e of roads) {
-    const coords = e.data.coordinates
-    if (!coords || coords.length < 2) continue
-    for (let i = 0; i < coords.length - 1; i++) {
-      const a = coords[i]
-      const b = coords[i + 1]
-      const d = distPointToSegmentMeters(lat, lng, a.lat, a.lng, b.lat, b.lng)
-      if (d < bestRoadDist) bestRoadDist = d
-    }
+  if (matched.size > 0) {
+    return pickNamingPanelSource([...matched], lat, lng)?.key
   }
-  if (bestRoadDist <= 20) return "roads"
-  return undefined
+
+  // No label match: only accept a source that is essentially on top of the
+  // panel. Legacy panels were placed exactly on their source geometry, so this
+  // avoids guessing a distant feature after a rename.
+  return pickNamingPanelSource(sources, lat, lng, LEGACY_SOURCE_SNAP_METERS)?.key
 }
 
 function pointInRing(pt: [number, number], ring: [number, number][]): boolean {

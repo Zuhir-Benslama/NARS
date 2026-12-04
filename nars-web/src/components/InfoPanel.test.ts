@@ -29,6 +29,34 @@ describe("InfoPanel", () => {
     expect(wrapper.text()).toContain("info_title")
   })
 
+  it("lists features in phase order and includes naming panels", () => {
+    const store = useLayerStore()
+    store.addFeature("namingPanels", {
+      id: "np1",
+      dbId: "np1",
+      type: "marker",
+      data: { type: "namingPanels", label: "NP1", lat: 36.7, lng: 3.1 },
+    } as LayerEntry)
+
+    const wrapper = mount(InfoPanel)
+    const text = wrapper.text()
+    const orderedKeys = [
+      "info_areas",
+      "info_districts",
+      "info_roundabouts",
+      "info_roads",
+      "info_public_buildings",
+      "info_public_spaces",
+      "info_main_entrances",
+      "info_secondary_entrances",
+      "info_naming_panels",
+    ]
+    const positions = orderedKeys.map((key) => text.indexOf(key))
+
+    expect(positions.every((position) => position >= 0)).toBe(true)
+    expect(positions).toEqual([...positions].sort((a, b) => a - b))
+  })
+
   it("displays counts derived from the layer store", () => {
     const store = useLayerStore()
     store.addFeature("areas", {
