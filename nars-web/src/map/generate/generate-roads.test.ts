@@ -483,16 +483,24 @@ describe("generateRoadsFromUrbanAreas", () => {
       .mockResolvedValueOnce(jobView({ status: "accepting", stage: "accept" }))
       .mockResolvedValue(doneJobView({ ...EMPTY_RESULT, created: [road("r1")] }))
 
-    const pending = generateRoadsFromUrbanAreas()
-    await vi.advanceTimersByTimeAsync(2_500)
-
     const generation = useGenerationStore()
-    expect(generation.stage).toBe("gen_roads_stage_detect")
-    expect(generation.progress).toBe(GEN_CONFIG.progressMilestones.detect)
+    const setProgress = vi.spyOn(generation, "setProgress")
 
-    await vi.advanceTimersByTimeAsync(2_500)
+    const pending = generateRoadsFromUrbanAreas()
+    // Run every polling sleep; under coverage the first poll can be scheduled
+    // after the test reaches this point, so don't assert after a single tick.
+    await vi.runAllTimersAsync()
     await pending
-    expect(generation.stage).toBe("gen_roads_stage_done")
+
+    const detectCalls = setProgress.mock.calls.filter(
+      ([, stage]) => stage === "gen_roads_stage_detect",
+    )
+    expect(detectCalls.length).toBeGreaterThan(0)
+    expect(detectCalls[0]?.[0]).toBe(GEN_CONFIG.progressMilestones.detect)
+    expect(setProgress).toHaveBeenCalledWith(
+      GEN_CONFIG.progressMilestones.done,
+      "gen_roads_stage_done",
+    )
   })
 
   it("skips roads with too few coordinates and does not duplicate dbIds", async () => {
