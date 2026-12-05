@@ -238,7 +238,7 @@ classDiagram
         +UpdateFeatureAsync(command, ct) Task~bool~
         +DeleteFeatureAsync(featureId, userId, featureType, ct) Task~bool~
         +ClearAllFeaturesAsync(userId, ct) Task~int~
-        +QueueScatteredRefreshAsync(userId, communeId) ValueTask
+        +QueueDispersedRefreshAsync(userId, communeId) ValueTask
     }
 
     class IFeatureStatsService {
@@ -323,17 +323,17 @@ classDiagram
     }
     IEntranceService <|.. EntranceService
 
-    class IScatteredAreaService {
+    class IDispersedAreaService {
         <<interface>>
         +RefreshAsync(userId, communeId, ct) Task~string?~
         +GetLastError(userId, communeId) (DateTimeOffset, string)?
     }
 
-    class ScatteredAreaService {
+    class DispersedAreaService {
         +RefreshAsync(userId, communeId, ct) Task~string?~
         +GetLastError(userId, communeId) (DateTimeOffset, string)?
     }
-    IScatteredAreaService <|.. ScatteredAreaService
+    IDispersedAreaService <|.. DispersedAreaService
 
     class IRoadQueryService {
         <<interface>>
@@ -516,8 +516,8 @@ classDiagram
 
     class SpatialController {
         +GetRoadSide(RoadSideRequest) Task
-        +GetScatteredStatus() Task
-        +RefreshScattered() Task
+        +GetDispersedStatus() Task
+        +RefreshDispersed() Task
     }
 
     class LocationsController {
@@ -585,7 +585,7 @@ classDiagram
     FeaturesController --> IFeatureStatsService
     ValidationController --> IValidationService
     SpatialController --> IRoadQueryService
-    SpatialController --> IScatteredAreaService
+    SpatialController --> IDispersedAreaService
     SpatialController --> IEntranceQueryService
     FieldController --> IFieldService
     FieldController --> IInspectionService
@@ -648,8 +648,8 @@ classDiagram
         +IsCommuneScoped(string) bool
     }
 
-    ScatteredAreaService --> FeatureQueryHelper
-    ScatteredAreaService --> SqlFragments
+    DispersedAreaService --> FeatureQueryHelper
+    DispersedAreaService --> SqlFragments
     FeatureQueryHelper --> SqlFragments
     FeatureQueryHelper --> FeatureTypeRegistry
 ```

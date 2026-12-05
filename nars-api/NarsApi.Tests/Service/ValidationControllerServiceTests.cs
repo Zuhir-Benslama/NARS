@@ -218,5 +218,68 @@ public class ValidationControllerServiceTests(NarsDatabaseFixture fixture) : Ser
         var user = await SeedData.CreateUserAsync(Db, UserRoles.CommuneUser, communeId: 1, name: "Validation Test User");
         return user.Id;
     }
+
+    private async Task AddSettlementAsync(
+        Guid userId, double minLng, double minLat, double maxLng, double maxLat)
+    {
+        Db.Areas.Add(new Area
+        {
+            Id = Guid.NewGuid(),
+            UserId = userId,
+            Layer = FeatureTypes.AreaLayers.Village,
+            Label = "Settlement",
+            Data = $$"""
+                {"type":"areas","label":"","areaTypeKey":"village","coordinates":[
+                  {"lat":{{minLat}},"lng":{{minLng}}},
+                  {"lat":{{minLat}},"lng":{{maxLng}}},
+                  {"lat":{{maxLat}},"lng":{{maxLng}}},
+                  {"lat":{{maxLat}},"lng":{{minLng}}}]}
+                """,
+            UpdatedAt = FixedUtcNow,
+        });
+        await Db.SaveChangesAsync();
+    }
+
+    [Fact]
+    public async Task SettlementsCoverage_NoSettlements_ReturnsNotCovered()
+    {
+        var controller = CreateController(await CreateTestUserAsync());
+
+        var result = await controller.SettlementsCoverage();
+
+        var ok = Assert.IsType<OkObjectResult>(result);
+        var payload = Assert.IsType<DistrictCoverageResponse>(ok.Value);
+        Assert.False(payload.Covered);
+    }
+
+    [Fact]
+    public async Task SettlementsCoverage_FullCoverage_ReturnsCovered()
+    {
+        var userId = await CreateTestUserAsync();
+        // The seeded commune boundary is the rectangle 2.90..3.00 x 36.70..36.80.
+        await AddSettlementAsync(userId, 2.90, 36.70, 3.00, 36.80);
+        var controller = CreateController(userId);
+
+        var result = await controller.SettlementsCoverage();
+
+        var ok = Assert.IsType<OkObjectResult>(result);
+        var payload = Assert.IsType<DistrictCoverageResponse>(ok.Value);
+        Assert.True(payload.Covered);
+    }
+
+    [Fact]
+    public async Task SettlementsCoverage_PartialCoverage_ReturnsNotCovered()
+    {
+        var userId = await CreateTestUserAsync();
+        await AddSettlementAsync(userId, 2.90, 36.70, 2.95, 36.80);
+        var controller = CreateController(userId);
+
+        var result = await controller.SettlementsCoverage();
+
+        var ok = Assert.IsType<OkObjectResult>(result);
+        var payload = Assert.IsType<DistrictCoverageResponse>(ok.Value);
+        Assert.False(payload.Covered);
+    }
+
     private async Task SeedReferenceDataAsync() => await SeedData.SeedBasicLocationsAsync(Db);
 }

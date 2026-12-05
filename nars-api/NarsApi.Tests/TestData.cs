@@ -165,7 +165,7 @@ public static class TestData
     /// Inserts a road into the database. Used by both unit and integration tests.
     /// </summary>
     public static async Task<Guid> AddRoadAsync(AppDbContext db, Guid userId, string coordsJson,
-        bool registerInFeatureRegistry = false)
+        bool registerInFeatureRegistry = false, string layer = "main")
     {
         var id = Guid.NewGuid();
         db.Roads.Add(new Road
@@ -174,7 +174,7 @@ public static class TestData
             UserId = userId,
             Data = coordsJson,
             Label = "Test Road",
-            Layer = "main",
+            Layer = layer,
             UpdatedAt = FixedUtcNow,
         });
         if (registerInFeatureRegistry)

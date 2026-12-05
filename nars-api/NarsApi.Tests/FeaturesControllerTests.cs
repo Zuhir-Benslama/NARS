@@ -94,6 +94,20 @@ public class FeaturesControllerTests
     }
 
     [Fact]
+    public async Task SaveFeature_LegacyScatteredArea_Returns400()
+    {
+        var (db, factory) = CreateInMemoryDbPair("FeaturesTest");
+        await using (db)
+        {
+            var ctrl = CreateController(db, factory: factory);
+            var body = new FeatureSaveRequest(FeatureTypes.Area, FeatureTypes.AreaLayers.Scattered, "label", Json("{}"));
+            var result = await ctrl.SaveFeature(body);
+            var objResult = Assert.IsType<ObjectResult>(result);
+            Assert.Equal(400, objResult.StatusCode);
+        }
+    }
+
+    [Fact]
     public async Task SaveFeature_DataTooLarge_Returns400()
     {
         var (db, factory) = CreateInMemoryDbPair("FeaturesTest");

@@ -75,7 +75,7 @@ public static class FeatureTypes
 
         public static readonly IReadOnlySet<string> All = new HashSet<string>
         {
-            CentralUrban, SecondaryUrban, Dispersed, Dispersed,
+            CentralUrban, SecondaryUrban, Dispersed, Scattered,
             IsolatedDwelling, Hamlet, Village, LargeVillage, SmallTown, Town, City
         };
 

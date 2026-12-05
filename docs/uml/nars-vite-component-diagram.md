@@ -385,9 +385,9 @@ classDiagram
     class Geometry {
         +displayCommuneBoundary(communeId)
         +pointInMunicipalLimit(lat, lng)
-        +pointInScatteredArea(lat, lng)
-        +clearScatteredAreas()
-        +addScatteredArea(geoJsonStr)
+        +pointInDispersedArea(lat, lng)
+        +clearDispersedAreas()
+        +addDispersedArea(geoJsonStr)
         +computeCircleRing(lat, lng, radiusMeters)
         +haversineDistance(lat1, lng1, lat2, lng2)
     }

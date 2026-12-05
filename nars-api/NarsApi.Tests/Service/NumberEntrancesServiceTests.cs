@@ -286,4 +286,130 @@ public class NumberEntrancesServiceTests(NarsDatabaseFixture fixture) : ServiceT
 
         Assert.Null(result);
     }
+
+    // ── Distance-based numbering (dispersed-settlement roads) ────────────────
+
+    private const string EastWestRoadCoords =
+        """{"coordinates":[{"lat":36.4,"lng":2.9},{"lat":36.4,"lng":3.1}]}""";
+
+    private async Task<Guid> CreateDispersedRoadAsync() =>
+        await TestData.AddRoadAsync(
+            Db, _userId, EastWestRoadCoords, registerInFeatureRegistry: true,
+            layer: FeatureTypes.RoadLayers.NationalRoad);
+
+    private async Task AddMainUrbanAreaAsync(string data)
+    {
+        Db.Areas.Add(new Area
+        {
+            Id = Guid.NewGuid(),
+            UserId = _userId,
+            Layer = FeatureTypes.AreaLayers.CentralUrban,
+            Label = "Main urban",
+            Data = data,
+            UpdatedAt = FixedUtcNow,
+        });
+        await Db.SaveChangesAsync();
+    }
+
+    private static string MainUrbanAreaData(double minLng, double minLat, double maxLng, double maxLat) =>
+        $$"""
+        {"type":"areas","coordinates":[
+          {"lat":{{minLat}},"lng":{{minLng}}},
+          {"lat":{{minLat}},"lng":{{maxLng}}},
+          {"lat":{{maxLat}},"lng":{{maxLng}}},
+          {"lat":{{maxLat}},"lng":{{minLng}}}]}
+        """;
+
+    [Fact]
+    public async Task NumberAsync_DispersedRoad_NumbersByDistanceFromMainUrbanArea()
+    {
+        var roadId = await CreateDispersedRoadAsync();
+        await AddMainUrbanAreaAsync(MainUrbanAreaData(2.90, 36.39, 2.95, 36.41));
+        var entranceService = new EntranceService(Fixture.CreateDbContextFactory());
+        var left = await CreateEntranceAtAsync(entranceService, roadId, "left", 36.401, 3.0);
+        var right = await CreateEntranceAtAsync(entranceService, roadId, "right", 36.399, 3.0005);
+
+        var numbered = await CreateService().NumberAsync(
+            _userId, roadId, [left, right], CancellationToken.None);
+
+        Assert.NotNull(numbered);
+        Assert.Equal(2, numbered.Count);
+        // Distance-based numbers are metre offsets from the main urban area,
+        // not the dense 1,2,3 sequence used on urban roads.
+        Assert.True(numbered[0].EntranceNumber > 1000);
+        Assert.True(numbered[1].EntranceNumber > 1000);
+        Assert.Equal(1, numbered[0].EntranceNumber % 2); // left stays odd
+        Assert.Equal(0, numbered[1].EntranceNumber % 2); // right stays even
+        Assert.Equal(numbered[0].EntranceNumber.ToString(), numbered[0].Label);
+    }
+
+    [Fact]
+    public async Task NumberAsync_DispersedRoad_DuplicateDistance_SkipsToNextFreeNumber()
+    {
+        var roadId = await CreateDispersedRoadAsync();
+        await AddMainUrbanAreaAsync(MainUrbanAreaData(2.90, 36.39, 2.95, 36.41));
+        var entranceService = new EntranceService(Fixture.CreateDbContextFactory());
+        var first = await CreateEntranceAtAsync(entranceService, roadId, "right", 36.399, 3.0);
+        var second = await CreateEntranceAtAsync(entranceService, roadId, "right", 36.399, 3.0);
+
+        var numbered = await CreateService().NumberAsync(
+            _userId, roadId, [first, second], CancellationToken.None);
+
+        Assert.NotNull(numbered);
+        Assert.Equal(2, numbered.Count);
+        // Same rounded distance on the same side: the second entrance takes the
+        // next free number of that parity.
+        Assert.Equal(numbered[0].EntranceNumber + 2, numbered[1].EntranceNumber);
+    }
+
+    [Fact]
+    public async Task NumberAsync_DispersedRoad_NoMainUrbanArea_UsesPerpendicularDistance()
+    {
+        var roadId = await CreateDispersedRoadAsync();
+        var entranceService = new EntranceService(Fixture.CreateDbContextFactory());
+        var left = await CreateEntranceAtAsync(entranceService, roadId, "left", 36.401, 3.0);
+        var right = await CreateEntranceAtAsync(entranceService, roadId, "right", 36.399, 3.0);
+
+        var numbered = await CreateService().NumberAsync(
+            _userId, roadId, [left, right], CancellationToken.None);
+
+        Assert.NotNull(numbered);
+        // Without an urban anchor only the entrance-to-road distance remains,
+        // so numbers stay small and parity is preserved.
+        Assert.True(numbered[0].EntranceNumber < 1000);
+        Assert.True(numbered[1].EntranceNumber < 1000);
+        Assert.Equal(1, numbered[0].EntranceNumber % 2);
+        Assert.Equal(0, numbered[1].EntranceNumber % 2);
+    }
+
+    [Fact]
+    public async Task NumberAsync_DispersedRoad_MissingEntranceCoordinates_FallsBackToSequential()
+    {
+        var roadId = await CreateDispersedRoadAsync();
+        await AddMainUrbanAreaAsync(MainUrbanAreaData(2.90, 36.39, 2.95, 36.41));
+        var entranceService = new EntranceService(Fixture.CreateDbContextFactory());
+        var entranceId = await entranceService.CreateEntranceAsync(
+            roadId, _userId, "No position", JsonSerializer.Serialize(new { side = "left" }));
+
+        var numbered = await CreateService().NumberAsync(
+            _userId, roadId, [entranceId], CancellationToken.None);
+
+        Assert.NotNull(numbered);
+        Assert.Equal(1, numbered[0].EntranceNumber);
+    }
+
+    [Fact]
+    public async Task NumberAsync_DispersedRoad_BrokenUrbanGeometry_FallsBackToSequential()
+    {
+        var roadId = await CreateDispersedRoadAsync();
+        await AddMainUrbanAreaAsync("{}");
+        var entranceService = new EntranceService(Fixture.CreateDbContextFactory());
+        var entranceId = await CreateEntranceAtAsync(entranceService, roadId, "left", 36.401, 3.0);
+
+        var numbered = await CreateService().NumberAsync(
+            _userId, roadId, [entranceId], CancellationToken.None);
+
+        Assert.NotNull(numbered);
+        Assert.Equal(1, numbered[0].EntranceNumber);
+    }
 }

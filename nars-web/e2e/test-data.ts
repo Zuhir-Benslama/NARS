@@ -44,6 +44,15 @@ export async function setupAuthMocks(page: Page, role = "commune_user") {
     }
   }
 
+  // ── Catch-all: prevent any unmocked /api/* from blocking networkidle ──
+  await page.route("**/api/**", async (route) => {
+    if (!isApiRequest(route.request().url())) {
+      await route.continue()
+      return
+    }
+    await fulfillJson(route, {})
+  })
+
   await page.route("**/api/current_user", async (route) => {
     if (!isApiRequest(route.request().url())) {
       await route.continue()
@@ -173,7 +182,14 @@ export async function setupAuthMocks(page: Page, role = "commune_user") {
       await route.continue()
       return
     }
-    await fulfillJson(route, { valid: true })
+    const path = new URL(route.request().url()).pathname
+    // Coverage gates read { covered }, main-urban-exists reads { exists };
+    // everything else only needs to look valid.
+    if (path.endsWith("/coverage")) {
+      await fulfillJson(route, { covered: true, message: "" })
+    } else {
+      await fulfillJson(route, { valid: true })
+    }
   })
 
   await page.route("**/api/road-side", async (route) => {
@@ -209,14 +225,5 @@ export async function setupAuthMocks(page: Page, role = "commune_user") {
       return
     }
     await route.fulfill({ status: 204 })
-  })
-
-  // ── Catch-all: prevent any unmocked /api/* from blocking networkidle ──
-  await page.route("**/api/**", async (route) => {
-    if (!isApiRequest(route.request().url())) {
-      await route.continue()
-      return
-    }
-    await fulfillJson(route, {})
   })
 }
