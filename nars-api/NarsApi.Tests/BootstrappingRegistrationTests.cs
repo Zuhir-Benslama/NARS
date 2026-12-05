@@ -115,7 +115,7 @@ public class BootstrappingRegistrationTests : IDisposable
         Assert.IsType<JwtService>(sp.GetRequiredService<IJwtService>());
         Assert.IsType<RefreshTokenService>(sp.GetRequiredService<IRefreshTokenService>());
         Assert.IsType<AccountLockoutService>(sp.GetRequiredService<IAccountLockoutService>());
-        Assert.IsType<ScatteredAreaService>(sp.GetRequiredService<IScatteredAreaService>());
+        Assert.IsType<DispersedAreaService>(sp.GetRequiredService<IDispersedAreaService>());
         Assert.IsType<UserAuthorizationService>(sp.GetRequiredService<IUserAuthorizationService>());
         Assert.IsType<BoundaryService>(sp.GetRequiredService<IBoundaryService>());
         Assert.IsType<FeatureStatsService>(sp.GetRequiredService<IFeatureStatsService>());

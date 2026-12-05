@@ -25,11 +25,11 @@ public class SpatialControllerServiceTests(NarsDatabaseFixture fixture) : Servic
         _userId = await CreateUserAsync();
     }
 
-    private SpatialController CreateController(IScatteredAreaService? scatteredService = null)
+    private SpatialController CreateController(IDispersedAreaService? dispersedService = null)
     {
         var ctrl = new SpatialController(
             new RoadQueryService(Db),
-            scatteredService ?? Mock.Of<IScatteredAreaService>(),
+            dispersedService ?? Mock.Of<IDispersedAreaService>(),
             new EntranceQueryService(Fixture.CreateDbContextFactory()),
             Mock.Of<IWebHostEnvironment>(),
             Mock.Of<ILogger<SpatialController>>());
@@ -82,81 +82,81 @@ public class SpatialControllerServiceTests(NarsDatabaseFixture fixture) : Servic
     }
 
     [Fact]
-    public void GetScatteredStatus_ReturnsStatus()
+    public void GetDispersedStatus_ReturnsStatus()
     {
         var controller = CreateController();
-        var result = controller.GetScatteredStatus();
+        var result = controller.GetDispersedStatus();
 
         var ok = Assert.IsType<OkObjectResult>(result);
-        var resp = Assert.IsType<ScatteredStatusResponse>(ok.Value);
+        var resp = Assert.IsType<DispersedStatusResponse>(ok.Value);
         Assert.False(resp.HasError);
         Assert.Null(resp.LastErrorMessage);
         Assert.Null(resp.LastErrorTime);
     }
 
     [Fact]
-    public void GetScatteredStatus_RecordedError_IsReported()
+    public void GetDispersedStatus_RecordedError_IsReported()
     {
         var error = (Timestamp: FixedUtcNowOffset, Message: "An error occurred during computation.");
-        var scatteredMock = new Mock<IScatteredAreaService>(MockBehavior.Strict);
+        var scatteredMock = new Mock<IDispersedAreaService>(MockBehavior.Strict);
         scatteredMock.Setup(s => s.GetLastError(_userId, 1)).Returns(error);
 
         var controller = CreateController(scatteredMock.Object);
-        var result = controller.GetScatteredStatus();
+        var result = controller.GetDispersedStatus();
 
         var ok = Assert.IsType<OkObjectResult>(result);
-        var resp = Assert.IsType<ScatteredStatusResponse>(ok.Value);
+        var resp = Assert.IsType<DispersedStatusResponse>(ok.Value);
         Assert.True(resp.HasError);
         Assert.Equal("An error occurred during computation.", resp.LastErrorMessage);
         Assert.Equal(FixedUtcNowOffset.ToString(JsonHelper.IsoDateFormat), resp.LastErrorTime);
     }
 
     [Fact]
-    public async Task RefreshScattered_ValidRequest_Returns200()
+    public async Task RefreshDispersed_ValidRequest_Returns200()
     {
-        var unit = Mock.Of<IScatteredAreaService>(s =>
+        var unit = Mock.Of<IDispersedAreaService>(s =>
             s.RefreshAsync(_userId, 1, It.IsAny<CancellationToken>()) == Task.FromResult<string?>("{}"));
 
         var controller = CreateController(unit);
 
-        var result = await controller.RefreshScattered();
+        var result = await controller.RefreshDispersed();
 
         var ok = Assert.IsType<OkObjectResult>(result);
-        var resp = Assert.IsType<ScatteredRefreshResponse>(ok.Value);
+        var resp = Assert.IsType<DispersedRefreshResponse>(ok.Value);
         Assert.True(resp.Success);
         Assert.Equal("{}", resp.GeoJson);
     }
 
     [Fact]
-    public async Task RefreshScattered_FailedRefresh_Returns500()
+    public async Task RefreshDispersed_FailedRefresh_Returns500()
     {
-        var unit = new Mock<IScatteredAreaService>(MockBehavior.Strict);
+        var unit = new Mock<IDispersedAreaService>(MockBehavior.Strict);
         unit.Setup(s => s.RefreshAsync(_userId, 1, It.IsAny<CancellationToken>()))
             .ReturnsAsync((string?)null);
         unit.Setup(s => s.GetLastError(_userId, 1)).Returns((FixedUtcNowOffset, "error"));
 
         var controller = CreateController(unit.Object);
 
-        var result = await controller.RefreshScattered();
+        var result = await controller.RefreshDispersed();
 
         var objResult = Assert.IsType<ObjectResult>(result);
         Assert.Equal(500, objResult.StatusCode);
     }
 
     [Fact]
-    public async Task RefreshScattered_NoCommuneId_Returns400()
+    public async Task RefreshDispersed_NoCommuneId_Returns400()
     {
         // Intentionally bypasses CreateController() — this test requires
         // NationalAdmin with no communeId, whereas the helper sets FieldWorker+communeId:1.
         var controller = new SpatialController(
             new RoadQueryService(Db),
-            Mock.Of<IScatteredAreaService>(),
+            Mock.Of<IDispersedAreaService>(),
             new EntranceQueryService(Fixture.CreateDbContextFactory()),
             Mock.Of<IWebHostEnvironment>(),
             Mock.Of<ILogger<SpatialController>>());
         AuthTestHelper.SetUser(controller, _userId, UserRoles.NationalAdmin);
 
-        var result = await controller.RefreshScattered();
+        var result = await controller.RefreshDispersed();
 
         var objResult = Assert.IsType<ObjectResult>(result);
         Assert.Equal(400, objResult.StatusCode);

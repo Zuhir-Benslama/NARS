@@ -34,6 +34,32 @@ public class ValidationController(
         return Ok(new MainUrbanExistsResponse(exists));
     }
 
+    /// <summary>Checks whether the user's settlements fully cover the commune (municipal) boundary.</summary>
+    [HttpGet("validate/settlements/coverage")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    public async Task<IActionResult> SettlementsCoverage(CancellationToken cancellationToken = default)
+    {
+        if (CurrentUserId is null || CurrentCommuneId is null)
+        {
+            return Ok(new DistrictCoverageResponse(true, "No commune boundary to cover."));
+        }
+
+        var areaCount = await validationService.CountUserSettlementsAsync(CurrentUserId.Value, cancellationToken);
+        if (areaCount == 0)
+        {
+            return Ok(new DistrictCoverageResponse(false, "No settlements have been drawn yet. Settlements must fully cover the municipal area."));
+        }
+
+        var covered = await validationService.CheckSettlementCoverageAsync(
+            RequiredCurrentUserId, CurrentCommuneId.Value, DistrictBoundaryToleranceMeters, cancellationToken);
+
+        return Ok(new DistrictCoverageResponse(
+            covered,
+            covered
+                ? "The municipal area is fully covered by settlements."
+                : "Settlements do not yet fully cover the municipal area. Please fill any remaining gaps before proceeding."));
+    }
+
     /// <summary>Validates road geometry (turn angles, connectivity to existing roads).</summary>
     [HttpPost("validate/road")]
     [ProducesResponseType(StatusCodes.Status200OK)]

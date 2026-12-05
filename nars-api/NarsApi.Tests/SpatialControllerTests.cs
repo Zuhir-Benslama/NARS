@@ -17,7 +17,7 @@ namespace NarsApi.Tests;
 public class SpatialControllerTests
 {
     private static (SpatialController, AppDbContext) CreateController(
-        IScatteredAreaService? scatteredService = null,
+        IDispersedAreaService? dispersedService = null,
         IEntranceQueryService? entranceQuery = null,
         Guid? userId = null)
     {
@@ -25,7 +25,7 @@ public class SpatialControllerTests
 
         var ctrl = new SpatialController(
             new RoadQueryService(db),
-            scatteredService ?? Mock.Of<IScatteredAreaService>(),
+            dispersedService ?? Mock.Of<IDispersedAreaService>(),
             entranceQuery ?? Mock.Of<IEntranceQueryService>(),
             Mock.Of<IWebHostEnvironment>(),
             Mock.Of<ILogger<SpatialController>>());
@@ -155,10 +155,10 @@ public class SpatialControllerTests
         }
     }
 
-    // ── POST /api/areas/refresh-scattered ─────────────────────────────────
+    // ── POST /api/areas/refresh-dispersed ─────────────────────────────────
 
     [Fact]
-    public async Task RefreshScattered_NoCommuneId_Returns400()
+    public async Task RefreshDispersed_NoCommuneId_Returns400()
     {
         var uid = Guid.NewGuid();
         var (ctrl, db) = CreateController(userId: uid);
@@ -173,45 +173,45 @@ public class SpatialControllerTests
                 }
             };
 
-            var result = await ctrl.RefreshScattered();
+            var result = await ctrl.RefreshDispersed();
             var objResult = Assert.IsType<ObjectResult>(result);
             Assert.Equal(400, objResult.StatusCode);
         }
     }
 
     [Fact]
-    public async Task RefreshScattered_Valid_Returns200()
+    public async Task RefreshDispersed_Valid_Returns200()
     {
         var uid = Guid.NewGuid();
         var geojson = "{\"type\":\"MultiPolygon\"}";
-        var scatteredMock = new Mock<IScatteredAreaService>();
+        var scatteredMock = new Mock<IDispersedAreaService>();
         scatteredMock.Setup(s => s.RefreshAsync(uid, 1, It.IsAny<CancellationToken>()))
             .ReturnsAsync(geojson);
-        var (ctrl, db) = CreateController(userId: uid, scatteredService: scatteredMock.Object);
+        var (ctrl, db) = CreateController(userId: uid, dispersedService: scatteredMock.Object);
         using (db)
         {
-            var result = await ctrl.RefreshScattered();
+            var result = await ctrl.RefreshDispersed();
 
             var ok = Assert.IsType<OkObjectResult>(result);
-            var resp = Assert.IsType<ScatteredRefreshResponse>(ok.Value);
+            var resp = Assert.IsType<DispersedRefreshResponse>(ok.Value);
             Assert.True(resp.Success);
             Assert.Equal(geojson, resp.GeoJson);
-            Assert.Equal("Scattered area recomputed.", resp.Message);
+            Assert.Equal("Dispersed area recomputed.", resp.Message);
         }
     }
 
     [Fact]
-    public async Task RefreshScattered_FailedRefresh_Returns500()
+    public async Task RefreshDispersed_FailedRefresh_Returns500()
     {
         var uid = Guid.NewGuid();
-        var scatteredMock = new Mock<IScatteredAreaService>();
+        var scatteredMock = new Mock<IDispersedAreaService>();
         scatteredMock.Setup(s => s.RefreshAsync(uid, 1, It.IsAny<CancellationToken>()))
             .ReturnsAsync((string?)null);
         scatteredMock.Setup(s => s.GetLastError(uid, 1)).Returns((FixedUtcNowOffset, "error"));
-        var (ctrl, db) = CreateController(userId: uid, scatteredService: scatteredMock.Object);
+        var (ctrl, db) = CreateController(userId: uid, dispersedService: scatteredMock.Object);
         using (db)
         {
-            var result = await ctrl.RefreshScattered();
+            var result = await ctrl.RefreshDispersed();
 
             var objResult = Assert.IsType<ObjectResult>(result);
             Assert.Equal(500, objResult.StatusCode);

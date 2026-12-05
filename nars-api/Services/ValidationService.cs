@@ -191,6 +191,41 @@ public sealed class ValidationService(IDbContextFactory<AppDbContext> dbFactory)
         await using var db = await dbFactory.CreateDbContextAsync(ct);
         return await db.Set<Area>().CountAsync(
             a => a.UserId == userId
-                && (a.Layer == FeatureTypes.AreaLayers.CentralUrban || a.Layer == FeatureTypes.AreaLayers.SecondaryUrban), ct);
+                && (a.Layer == FeatureTypes.AreaLayers.CentralUrban
+                    || a.Layer == FeatureTypes.AreaLayers.SecondaryUrban
+                    || a.Layer == FeatureTypes.AreaLayers.Town
+                    || a.Layer == FeatureTypes.AreaLayers.City), ct);
+    }
+
+    public async Task<int> CountUserSettlementsAsync(Guid userId, CancellationToken ct = default)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
+        var layers = FeatureTypes.AreaLayers.Selectable;
+        return await db.Set<Area>().CountAsync(a => a.UserId == userId && layers.Contains(a.Layer), ct);
+    }
+
+    public async Task<bool> CheckSettlementCoverageAsync(Guid userId, int communeId, double toleranceMeters, CancellationToken ct = default)
+    {
+        var sql = $@"
+            WITH
+            boundary AS (
+                SELECT geometry AS geom
+                FROM communes_boundaries
+                WHERE commune_id = @cid
+            ),
+            settlements AS (
+                SELECT ST_Union({SqlFragments.PolygonFromData}) AS geom
+                FROM {_areaTable} f
+                WHERE f.user_id = @uid
+                  AND f.layer IN ({SqlFragments.SettlementCoverageLayersSqlIn})
+            )
+            SELECT ST_Covers(
+                ST_Buffer(settlements.geom::geography, @tolerance)::geometry,
+                boundary.geom
+            )
+            FROM boundary, settlements
+            WHERE boundary.geom IS NOT NULL AND settlements.geom IS NOT NULL";
+        var result = await ExecuteScalarAsync(sql, [("@uid", (object)userId), ("@cid", communeId), ("@tolerance", toleranceMeters)], ct);
+        return result is bool b && b;
     }
 }

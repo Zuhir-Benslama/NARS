@@ -6,7 +6,7 @@ import { debugWarn } from "../utils/debug"
 import { useAppStore } from "../stores/appStore"
 import { useLayerStore } from "../stores/layerStore"
 import { showToast } from "../lib/toast"
-import { checkDistrictCoverage } from "../lib/validation"
+import { checkDistrictCoverage, checkSettlementCoverage } from "../lib/validation"
 import { ensureGeoman } from "../map/map-init"
 import { setDrawingPhase } from "../map/draw/draw-complete"
 import { refreshLayerVisibility } from "../map/rendering/labels"
@@ -28,6 +28,13 @@ export async function navigatePhase(direction: number): Promise<void> {
     if (from.key === "areas" && (state.areas?.length ?? 0) === 0) {
       showToast(t("alert_at_least_one_urban_area"), "error")
       return
+    }
+    if (from.key === "areas") {
+      const coverage = await checkSettlementCoverage()
+      if (!coverage.covered) {
+        showToast(t("alert_coverage_error", { message: coverage.message }), "error")
+        return
+      }
     }
     if (from.key === "districts") {
       const coverage = await checkDistrictCoverage()

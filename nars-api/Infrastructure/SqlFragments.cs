@@ -5,7 +5,7 @@ namespace NarsApi.Infrastructure;
 
 /// <summary>
 /// Shared PostGIS SQL fragment constants and ADO.NET helpers used across
-/// ValidationController, SpatialController, and ScatteredAreaService.
+/// ValidationController, SpatialController, and DispersedAreaService.
 /// A single source of truth prevents SQL fragments from drifting between
 /// locations (e.g. one missing ST_MakeValid).
 /// </summary>
@@ -32,6 +32,13 @@ internal static class SqlFragments
     /// </summary>
     internal static string UrbanAreaLayersSqlIn { get; } =
         string.Join(", ", FeatureTypes.AreaLayers.Urban.Select(l => $"'{l}'"));
+
+    /// <summary>
+    /// Layers that count as settlements covering the municipal area (all selectable
+    /// settlement/urban-area subtypes, including dispersed settlement types).
+    /// </summary>
+    internal static string SettlementCoverageLayersSqlIn { get; } =
+        string.Join(", ", FeatureTypes.AreaLayers.Selectable.Select(l => $"'{l}'"));
 
     /// <summary>
     /// Template for reconstructing a valid PostGIS POLYGON from a feature's
@@ -74,7 +81,7 @@ internal static class SqlFragments
 
     /// <summary>
     /// Adds a named parameter to an ADO.NET command.
-    /// Shared by NarsControllerBase and ScatteredAreaService to avoid duplication.
+    /// Shared by NarsControllerBase and DispersedAreaService to avoid duplication.
     /// </summary>
     internal static IDbDataParameter AddParam(IDbCommand cmd, string name, object value)
     {

@@ -132,7 +132,7 @@ public static class ServiceRegistrationExtensions
         services.AddSingleton<IBackgroundTaskQueue, BackgroundTaskQueue>();
         services.AddHostedService<BackgroundQueueProcessor>();
         services.AddHostedService<RefreshTokenPruner>();
-        services.AddSingleton<IScatteredAreaService, ScatteredAreaService>();
+        services.AddSingleton<IDispersedAreaService, DispersedAreaService>();
         services.AddScoped<IRefreshTokenService, RefreshTokenService>();
         services.AddScoped<IAccountLockoutService, AccountLockoutService>();
         services.AddScoped<IValidationService, ValidationService>();

@@ -12,13 +12,13 @@ export interface MapContext {
   map: maplibregl.Map
   geoman?: Geoman
   boundariesSource?: GeoJSONSourceLike
-  scatteredSource?: GeoJSONSourceLike
+  dispersedSource?: GeoJSONSourceLike
   featuresSource?: GeoJSONSourceLike
   endpointsSource?: GeoJSONSourceLike
   draftsSource?: GeoJSONSourceLike
   // Cached GeoJSON — restored into fresh sources after a setStyle() wipe
   boundariesGeoJson?: GeoJSON.FeatureCollection
-  scatteredGeoJson?: GeoJSON.FeatureCollection
+  dispersedGeoJson?: GeoJSON.FeatureCollection
   popup?: maplibregl.Popup
   satelliteStyle?: maplibregl.StyleSpecification
   streetStyle?: maplibregl.StyleSpecification

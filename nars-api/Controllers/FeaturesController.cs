@@ -47,9 +47,10 @@ public class FeaturesController(
             return Problem(detail: $"Layer '{body.Layer}' is not valid for type '{body.Type}'.", statusCode: 400);
         }
 
-        if (body.Type == FeatureTypes.Area && body.Layer == FeatureTypes.AreaLayers.Scattered)
+        if (body.Type == FeatureTypes.Area
+            && (body.Layer == FeatureTypes.AreaLayers.Dispersed || body.Layer == FeatureTypes.AreaLayers.Scattered))
         {
-            return Problem(detail: "Scattered areas are auto-computed and cannot be saved manually.", statusCode: 400);
+            return Problem(detail: "Dispersed settlements are auto-computed and cannot be saved manually.", statusCode: 400);
         }
 
         var dataJson = body.Data.GetRawText();
@@ -92,7 +93,7 @@ public class FeaturesController(
         var safeTypeForLog = body.Type.Replace("\r", " ").Replace("\n", " ");
         logger.LogInformation("[Features] User {UserId} created {Type} {Id}", CurrentUserId, safeTypeForLog, newId);
 
-        await MaybeQueueScatteredRefreshAsync(body.Type);
+        await MaybeQueueDispersedRefreshAsync(body.Type);
 
         return StatusCode(201, new CreateResponse(Success: true, Id: newId.ToString(), Message: "Feature saved successfully"));
     }
@@ -329,7 +330,7 @@ public class FeaturesController(
             return Problem(detail: "Feature not found", statusCode: 404);
         }
 
-        await MaybeQueueScatteredRefreshAsync(featureType);
+        await MaybeQueueDispersedRefreshAsync(featureType);
 
         return Ok(new UpdateFeatureResponse(Success: true, Id: featureId.ToString(), UpdatedAt: updatedAt));
     }
@@ -354,7 +355,7 @@ public class FeaturesController(
 
         logger.LogInformation("[Features] User {UserId} deleted {Type} {Id}", CurrentUserId, featureType.ReplaceLineEndings(" "), featureId);
 
-        await MaybeQueueScatteredRefreshAsync(featureType);
+        await MaybeQueueDispersedRefreshAsync(featureType);
 
         return NoContent();
     }
@@ -431,13 +432,13 @@ public class FeaturesController(
         return FeatureTypeRegistry.TryGetRoadDbId(body.Data, out var rid) ? rid : null;
     }
 
-    private ValueTask MaybeQueueScatteredRefreshAsync(string featureType)
+    private ValueTask MaybeQueueDispersedRefreshAsync(string featureType)
     {
         if (featureType != FeatureTypes.Area)
         {
             return ValueTask.CompletedTask;
         }
 
-        return featureService.QueueScatteredRefreshAsync(RequiredCurrentUserId, CurrentCommuneId);
+        return featureService.QueueDispersedRefreshAsync(RequiredCurrentUserId, CurrentCommuneId);
     }
 }

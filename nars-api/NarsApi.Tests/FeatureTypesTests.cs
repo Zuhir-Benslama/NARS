@@ -21,7 +21,7 @@ public sealed class FeatureTypesTests
 
     [Theory]
     [InlineData(FeatureTypes.Area, FeatureTypes.RoadLayers.Avenue)]
-    [InlineData(FeatureTypes.Road, FeatureTypes.AreaLayers.Scattered)]
+    [InlineData(FeatureTypes.Road, FeatureTypes.AreaLayers.Dispersed)]
     [InlineData(FeatureTypes.PublicBuilding, FeatureTypes.PublicSpaceLayers.Garden)]
     [InlineData(FeatureTypes.HouseEntrance, FeatureTypes.DistrictLayers.UrbanPole)]
     [InlineData(FeatureTypes.Roundabouts, FeatureTypes.PublicBuildingLayers.Mosque)]
@@ -56,9 +56,11 @@ public sealed class FeatureTypesTests
     {
         Assert.Empty(FeatureTypes.AreaLayers.All.Intersect(FeatureTypes.RoadLayers.All));
         Assert.Empty(FeatureTypes.DistrictLayers.All.Intersect(FeatureTypes.PublicBuildingLayers.All));
-        Assert.Equal(2, FeatureTypes.AreaLayers.Urban.Count);
+        Assert.Equal(4, FeatureTypes.AreaLayers.Urban.Count);
         Assert.Contains(FeatureTypes.AreaLayers.CentralUrban, FeatureTypes.AreaLayers.Urban);
         Assert.Contains(FeatureTypes.AreaLayers.SecondaryUrban, FeatureTypes.AreaLayers.Urban);
+        Assert.Contains(FeatureTypes.AreaLayers.Town, FeatureTypes.AreaLayers.Urban);
+        Assert.Contains(FeatureTypes.AreaLayers.City, FeatureTypes.AreaLayers.Urban);
     }
 
     [Fact]
@@ -67,7 +69,8 @@ public sealed class FeatureTypesTests
         Assert.True(FeatureTypes.RoadLayers.All.SetEquals(
             FeatureTypes.RoadLayers.Primary
                 .Concat(FeatureTypes.RoadLayers.Secondary)
-                .Concat(FeatureTypes.RoadLayers.Tertiary)));
+                .Concat(FeatureTypes.RoadLayers.Tertiary)
+                .Concat(FeatureTypes.RoadLayers.DispersedSettlement)));
     }
 
     [Fact]

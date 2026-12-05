@@ -311,7 +311,7 @@ export function initSources(): void {
 
   for (const name of [
     "boundaries",
-    "scattered",
+    "dispersed",
     "features",
     "selection",
     "endpoints",
@@ -328,7 +328,7 @@ export function initSources(): void {
   }
 
   ctx.boundariesSource = getGeoJSON(map, "boundaries")
-  ctx.scatteredSource = getGeoJSON(map, "scattered")
+  ctx.dispersedSource = getGeoJSON(map, "dispersed")
   ctx.featuresSource = getGeoJSON(map, "features")
   ctx.endpointsSource = getGeoJSON(map, "endpoints")
   ctx.draftsSource = getGeoJSON(map, "drafts")

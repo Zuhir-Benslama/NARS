@@ -342,7 +342,7 @@ async function switchBaseLayer(
     const draftsStore = useDraftsStore()
     draftsStore.updateSource()
     if (ctx.boundariesGeoJson) ctx.boundariesSource?.setData(ctx.boundariesGeoJson)
-    if (ctx.scatteredGeoJson) ctx.scatteredSource?.setData(ctx.scatteredGeoJson)
+    if (ctx.dispersedGeoJson) ctx.dispersedSource?.setData(ctx.dispersedGeoJson)
     refreshLayerVisibility()
 
     updateEndpointMarkers()

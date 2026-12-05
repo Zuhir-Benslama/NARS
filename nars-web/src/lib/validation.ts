@@ -19,6 +19,21 @@ export async function checkDistrictCoverage(): Promise<DistrictCoverageResponse>
   }
 }
 
+// GET /api/validate/settlements/coverage
+export async function checkSettlementCoverage(): Promise<DistrictCoverageResponse> {
+  try {
+    const res = await apiFetch("/api/validate/settlements/coverage")
+    return (await res.json()) as DistrictCoverageResponse
+  } catch (err) {
+    if (err instanceof NarsError) {
+      logError(err, { action: "checkSettlementCoverage" })
+      return { covered: false, message: t(getUserMessageKey(err)) }
+    }
+    debugError("[VALIDATION] checkSettlementCoverage network error:", err)
+    return { covered: false, message: t("err_network") }
+  }
+}
+
 // GET /api/validate/area/main-urban-exists
 export async function checkMainUrbanExists(): Promise<boolean> {
   try {

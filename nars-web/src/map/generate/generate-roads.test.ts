@@ -239,11 +239,11 @@ describe("urbanAreaBounds", () => {
       dbId: "x",
       data: {
         type: "areas",
-        label: "Scattered",
+        label: "Dispersed",
         coordinates: [{ lat: 36.7, lng: 3.0 }],
         decisionNumber: "1",
         decisionDate: "2024-01-01",
-        areaTypeKey: "scattered",
+        areaTypeKey: "dispersed",
       },
       type: "polygon",
     })

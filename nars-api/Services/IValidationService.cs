@@ -18,6 +18,10 @@ public interface IValidationService
     Task<int> CountUserRoadsAsync(Guid userId, CancellationToken ct = default);
     /// <summary>Counts the user's district features.</summary>
     Task<int> CountUserDistrictsAsync(Guid userId, CancellationToken ct = default);
-    /// <summary>Counts the user's urban area features.</summary>
+    /// <summary>Counts the user's urban-classified settlement/area features (for district coverage rules).</summary>
     Task<int> CountUserUrbanAreasAsync(Guid userId, CancellationToken ct = default);
+    /// <summary>Counts all user-drawn settlement/area features (any settlement subtype).</summary>
+    Task<int> CountUserSettlementsAsync(Guid userId, CancellationToken ct = default);
+    /// <summary>Checks whether the user's settlements fully cover the commune boundary.</summary>
+    Task<bool> CheckSettlementCoverageAsync(Guid userId, int communeId, double toleranceMeters, CancellationToken ct = default);
 }

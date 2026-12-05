@@ -80,13 +80,13 @@ public class FeaturesControllerTests
     }
 
     [Fact]
-    public async Task SaveFeature_ScatteredArea_Returns400()
+    public async Task SaveFeature_DispersedArea_Returns400()
     {
         var (db, factory) = CreateInMemoryDbPair("FeaturesTest");
         await using (db)
         {
             var ctrl = CreateController(db, factory: factory);
-            var body = new FeatureSaveRequest(FeatureTypes.Area, FeatureTypes.AreaLayers.Scattered, "label", Json("{}"));
+            var body = new FeatureSaveRequest(FeatureTypes.Area, FeatureTypes.AreaLayers.Dispersed, "label", Json("{}"));
             var result = await ctrl.SaveFeature(body);
             var objResult = Assert.IsType<ObjectResult>(result);
             Assert.Equal(400, objResult.StatusCode);
@@ -228,7 +228,7 @@ public class FeaturesControllerTests
     }
 
     [Fact]
-    public async Task SaveFeature_Area_QueuesScatteredRefresh()
+    public async Task SaveFeature_Area_QueuesDispersedRefresh()
     {
         var featureServiceMock = new Mock<IFeatureService>();
         var (db, factory) = CreateInMemoryDbPair("FeaturesTest");
@@ -241,13 +241,13 @@ public class FeaturesControllerTests
             await ctrl.SaveFeature(body);
 
             featureServiceMock.Verify(
-                s => s.QueueScatteredRefreshAsync(UserId, 1),
+                s => s.QueueDispersedRefreshAsync(UserId, 1),
                 Times.Once);
         }
     }
 
     [Fact]
-    public async Task SaveFeature_NonArea_DoesNotQueueScatteredRefresh()
+    public async Task SaveFeature_NonArea_DoesNotQueueDispersedRefresh()
     {
         var featureServiceMock = new Mock<IFeatureService>();
         var (db, factory) = CreateInMemoryDbPair("FeaturesTest");
@@ -260,7 +260,7 @@ public class FeaturesControllerTests
             await ctrl.SaveFeature(body);
 
             featureServiceMock.Verify(
-                s => s.QueueScatteredRefreshAsync(It.IsAny<Guid>(), It.IsAny<int?>()),
+                s => s.QueueDispersedRefreshAsync(It.IsAny<Guid>(), It.IsAny<int?>()),
                 Times.Never);
         }
     }

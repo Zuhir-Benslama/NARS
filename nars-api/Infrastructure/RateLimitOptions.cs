@@ -20,11 +20,11 @@ public class RateLimitOptions
     public int ClearPermitLimit { get; set; } = 3;
     public int ClearWindowMinutes { get; set; } = 10;
 
-    // Scattered-area recompute endpoint limits (deliberately strict — the
+    // Dispersed-area recompute endpoint limits (deliberately strict — the
     // recompute is a heavy PostGIS operation that runs synchronously on the
     // request thread so the frontend receives the computed GeoJSON).
-    public int ScatteredRefreshPermitLimit { get; set; } = 5;
-    public int ScatteredRefreshWindowMinutes { get; set; } = 5;
+    public int DispersedRefreshPermitLimit { get; set; } = 5;
+    public int DispersedRefreshWindowMinutes { get; set; } = 5;
 
     // Segmentation endpoint limits. Each request forwards a (potentially large)
     // tile to the nars-segma inference service, which is both expensive and
@@ -113,13 +113,13 @@ public static class RateLimitExtensions
                 limiter.Window = TimeSpan.FromMinutes(options.ClearWindowMinutes);
             });
 
-            // "scattered" uses a fixed window for the synchronous scattered-area
+            // "dispersed" uses a fixed window for the synchronous dispersed-area
             // recompute: it is an explicit, infrequent trigger that can block the
             // request thread for seconds, so abuse must be throttled.
-            rateOptions.AddFixedWindowLimiter("scattered", limiter =>
+            rateOptions.AddFixedWindowLimiter("dispersed", limiter =>
             {
-                limiter.PermitLimit = options.ScatteredRefreshPermitLimit;
-                limiter.Window = TimeSpan.FromMinutes(options.ScatteredRefreshWindowMinutes);
+                limiter.PermitLimit = options.DispersedRefreshPermitLimit;
+                limiter.Window = TimeSpan.FromMinutes(options.DispersedRefreshWindowMinutes);
             });
 
             // "segmentation" uses a fixed window too: each permit is an expensive

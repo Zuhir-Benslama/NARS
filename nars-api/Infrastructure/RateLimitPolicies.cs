@@ -11,8 +11,8 @@ public static class RateLimitPolicies
     /// <summary>Fixed-window limiter for the delete-all endpoint.</summary>
     public const string Clear = "clear";
 
-    /// <summary>Fixed-window limiter for the synchronous scattered-area recompute.</summary>
-    public const string ScatteredRefresh = "scattered";
+    /// <summary>Fixed-window limiter for the synchronous dispersed-area recompute.</summary>
+    public const string DispersedRefresh = "dispersed";
 
     /// <summary>Fixed-window limiter for client-side error log submission.</summary>
     public const string Logs = "logs";

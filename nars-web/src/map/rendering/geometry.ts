@@ -1,4 +1,4 @@
-// ─── GEOMETRY, BOUNDARY & SCATTERED AREAS ────────────────────────────────────
+// ─── GEOMETRY, BOUNDARY & DISPERSED AREAS ────────────────────────────────────
 // Shared geometry computation functions used across draw-complete, loader,
 // edit-mode, and undo modules.
 
@@ -10,22 +10,22 @@ import { useAppStore } from "../../stores/appStore"
 import * as maplibregl from "maplibre-gl"
 
 // ─── MUNICIPALITY BOUNDARY ────────────────────────────────────────────────────
-// Module-level state mutated by loadMunicipalLimit() / loadScatteredPolygons().
+// Module-level state mutated by loadMunicipalLimit() / loadDispersedPolygons().
 // Call resetGeometryState() between tests to avoid cross-test contamination.
 
 let _municipalLimitRings: number[][][] = []
-let _scatteredPolygons: ScatteredPoly[] = []
+let _dispersedPolygons: DispersedPoly[] = []
 
 if (import.meta.hot) {
   import.meta.hot.dispose(() => {
     _municipalLimitRings = []
-    _scatteredPolygons = []
+    _dispersedPolygons = []
   })
 }
 
 export function resetGeometryState(): void {
   _municipalLimitRings = []
-  _scatteredPolygons = []
+  _dispersedPolygons = []
 }
 
 function pointInRing(lat: number, lng: number, ring: number[][]): boolean {
@@ -47,55 +47,55 @@ export function pointInMunicipalLimit(lat: number, lng: number): boolean {
   return _municipalLimitRings.some((r) => pointInRing(lat, lng, r))
 }
 
-// ─── SCATTERED AREAS ──────────────────────────────────────────────────────────
+// ─── DISPERSED AREAS ──────────────────────────────────────────────────────────
 
-interface ScatteredPoly {
+interface DispersedPoly {
   outer: [number, number][]
   holes: [number, number][][]
 }
 
-export function pointInScatteredArea(lat: number, lng: number): boolean {
-  return _scatteredPolygons.some(
+export function pointInDispersedArea(lat: number, lng: number): boolean {
+  return _dispersedPolygons.some(
     ({ outer, holes }) =>
       pointInRing(lat, lng, outer) && !holes.some((h) => pointInRing(lat, lng, h)),
   )
 }
 
-/** Reset scattered-area hit-testing state. Call once per full data load. */
-export function clearScatteredAreas(): void {
-  _scatteredPolygons = []
+/** Reset dispersed-area hit-testing state. Call once per full data load. */
+export function clearDispersedAreas(): void {
+  _dispersedPolygons = []
 }
 
 /**
- * Parse one scattered feature's geometry and append its polygons to the
+ * Parse one dispersed feature's geometry and append its polygons to the
  * hit-testing set. Appending (not replacing) is essential: loadFromDatabase
- * calls this once PER scattered feature, and a self-resetting version made
- * N>1 scattered features clobber each other until only the last survived.
+ * calls this once PER dispersed feature, and a self-resetting version made
+ * N>1 dispersed features clobber each other until only the last survived.
  */
-export function addScatteredArea(geoJsonStr: string | GeoJSON.Geometry): void {
+export function addDispersedArea(geoJsonStr: string | GeoJSON.Geometry): void {
   if (!geoJsonStr) return
   try {
     const geojson: GeoJSON.Geometry =
       typeof geoJsonStr === "string" ? JSON.parse(geoJsonStr) : geoJsonStr
     if (!geojson?.type) return
 
-    // Extract scattered polygons for spatial hit-testing
+    // Extract dispersed polygons for spatial hit-testing
     if (geojson.type === "Polygon") {
       const coords = geojson.coordinates
-      _scatteredPolygons.push({
+      _dispersedPolygons.push({
         outer: coords[0] as [number, number][],
         holes: coords.slice(1) as [number, number][][],
       })
     } else if (geojson.type === "MultiPolygon") {
       for (const poly of geojson.coordinates) {
-        _scatteredPolygons.push({
+        _dispersedPolygons.push({
           outer: poly[0] as [number, number][],
           holes: poly.slice(1) as [number, number][][],
         })
       }
     }
   } catch (e) {
-    debugError("Scattered render error:", e)
+    debugError("Dispersed render error:", e)
   }
 }
 

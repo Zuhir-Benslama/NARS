@@ -22,6 +22,7 @@ function makeEntry(overrides: Partial<LayerEntry> = {}): LayerEntry {
 
 vi.mock("../lib/validation", () => ({
   checkDistrictCoverage: vi.fn().mockResolvedValue({ covered: true, message: "" }),
+  checkSettlementCoverage: vi.fn().mockResolvedValue({ covered: true, message: "" }),
 }))
 
 vi.mock("../map/draw/draw-complete", () => ({

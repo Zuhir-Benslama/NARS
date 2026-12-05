@@ -3,8 +3,8 @@ import { setActivePinia, createPinia } from "pinia"
 
 const {
   mockApiFetch,
-  mockClearScatteredAreas,
-  mockAddScatteredArea,
+  mockClearDispersedAreas,
+  mockAddDispersedArea,
   mockRefreshLayerVisibility,
   mockGetFeatureType,
   mockDebugError,
@@ -16,8 +16,8 @@ const {
   mockFeaturesStoreClear,
 } = vi.hoisted(() => ({
   mockApiFetch: vi.fn(),
-  mockClearScatteredAreas: vi.fn(),
-  mockAddScatteredArea: vi.fn(),
+  mockClearDispersedAreas: vi.fn(),
+  mockAddDispersedArea: vi.fn(),
   mockRefreshLayerVisibility: vi.fn(),
   mockGetFeatureType: vi.fn(),
   mockDebugError: vi.fn(),
@@ -31,8 +31,8 @@ const {
 
 vi.mock("../../api", () => ({ apiFetch: mockApiFetch }))
 vi.mock("../rendering/geometry", () => ({
-  clearScatteredAreas: mockClearScatteredAreas,
-  addScatteredArea: mockAddScatteredArea,
+  clearDispersedAreas: mockClearDispersedAreas,
+  addDispersedArea: mockAddDispersedArea,
 }))
 vi.mock("../rendering/labels", () => ({ refreshLayerVisibility: mockRefreshLayerVisibility }))
 vi.mock("../house-numbering", () => ({ getFeatureType: mockGetFeatureType }))
@@ -232,26 +232,26 @@ describe("loader-db", () => {
     expect(data?.sourcePhaseKey).toBe("roads")
   })
 
-  it("handles scattered features", async () => {
+  it("handles dispersed features", async () => {
     const feature = {
       id: "2",
-      layer: "scattered",
+      layer: "dispersed",
       data: { geometry: { type: "Point", coordinates: [0, 0] } },
     }
     mockApiFetch.mockResolvedValue({ ok: true, json: () => Promise.resolve([feature]) })
 
     await loadFromDatabase()
 
-    // Clear happens once per load; each scattered feature is appended.
-    expect(mockClearScatteredAreas).toHaveBeenCalledTimes(1)
-    expect(mockAddScatteredArea).toHaveBeenCalledWith(feature.data.geometry)
+    // Clear happens once per load; each dispersed feature is appended.
+    expect(mockClearDispersedAreas).toHaveBeenCalledTimes(1)
+    expect(mockAddDispersedArea).toHaveBeenCalledWith(feature.data.geometry)
     expect(mockFeaturesStoreBatchAdd).toHaveBeenCalledWith([])
   })
 
-  it("clears scattered state exactly once across multiple scattered features", async () => {
+  it("clears dispersed state exactly once across multiple dispersed features", async () => {
     const features = [1, 2].map((n) => ({
       id: String(n),
-      layer: "scattered",
+      layer: "dispersed",
       data: {
         geometry: {
           type: "Polygon",
@@ -271,10 +271,10 @@ describe("loader-db", () => {
     await loadFromDatabase()
 
     // Regression for the clobber bug: the old per-feature reset meant N
-    // scattered features left only the last one hit-testable. Now state is
+    // dispersed features left only the last one hit-testable. Now state is
     // reset once before the loop and appended per feature.
-    expect(mockClearScatteredAreas).toHaveBeenCalledTimes(1)
-    expect(mockAddScatteredArea).toHaveBeenCalledTimes(2)
+    expect(mockClearDispersedAreas).toHaveBeenCalledTimes(1)
+    expect(mockAddDispersedArea).toHaveBeenCalledTimes(2)
   })
 
   it("handles unknown layer gracefully", async () => {

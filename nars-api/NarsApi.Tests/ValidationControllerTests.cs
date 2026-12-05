@@ -86,6 +86,63 @@ public class ValidationControllerTests
         }
     }
 
+    [Fact]
+    public async Task SettlementsCoverage_NoCommuneContext_ReturnsCovered()
+    {
+        var (db, factory) = CreateDb();
+        await using (db)
+        {
+            var ctrl = new ValidationController(
+                Options.Create(new ValidationOptions()),
+                new ValidationService(factory),
+                Mock.Of<ILogger<ValidationController>>(),
+                Mock.Of<IWebHostEnvironment>())
+            {
+                ControllerContext = new ControllerContext
+                {
+                    HttpContext = new DefaultHttpContext { User = AuthTestHelper.CreateClaimsPrincipal(UserId, UserRoles.FieldWorker, communeId: null) }
+                }
+            };
+
+            var result = await ctrl.SettlementsCoverage();
+            var ok = Assert.IsType<OkObjectResult>(result);
+            var payload = Assert.IsType<DistrictCoverageResponse>(ok.Value);
+            Assert.True(payload.Covered);
+        }
+    }
+
+    [Fact]
+    public async Task SettlementsCoverage_NoSettlements_ReturnsNotCovered()
+    {
+        var (db, factory) = CreateDb();
+        await using (db)
+        {
+            var ctrl = CreateController(db, factory);
+            var result = await ctrl.SettlementsCoverage();
+            var ok = Assert.IsType<OkObjectResult>(result);
+            var payload = Assert.IsType<DistrictCoverageResponse>(ok.Value);
+            Assert.False(payload.Covered);
+        }
+    }
+
+    [Fact]
+    public async Task SettlementsCoverage_ServiceReportsCovered_ReturnsCovered()
+    {
+        var svc = new Mock<IValidationService>();
+        svc.Setup(s => s.CountUserSettlementsAsync(UserId, It.IsAny<CancellationToken>())).ReturnsAsync(1);
+        svc.Setup(s => s.CheckSettlementCoverageAsync(UserId, 1, It.IsAny<double>(), It.IsAny<CancellationToken>())).ReturnsAsync(true);
+        var (db, _) = CreateDb();
+        await using (db)
+        {
+            var ctrl = CreateController(db, validationService: svc.Object);
+            var result = await ctrl.SettlementsCoverage();
+            var ok = Assert.IsType<OkObjectResult>(result);
+            var payload = Assert.IsType<DistrictCoverageResponse>(ok.Value);
+            Assert.True(payload.Covered);
+        }
+    }
+
+
     // ── POST /api/validate/road ───────────────────────────────────────────
 
     [Fact]

@@ -81,6 +81,17 @@ public sealed class NumberEntrancesService(IDbContextFactory<AppDbContext> dbFac
         // same lock, so a concurrent per-entrance write cannot slip a number in
         // mid-batch. Entrances being numbered feed the side lookup; the other
         // (already-numbered) rows seed the used-number sets.
+        var roadLayer = string.Empty;
+        await using (var roadLayerCmd = conn.CreateCommand())
+        {
+            roadLayerCmd.Transaction = tx;
+            roadLayerCmd.CommandText = "SELECT layer FROM roads WHERE id = @rid AND user_id = @uid";
+            SqlFragments.AddParam(roadLayerCmd, "@rid", roadId);
+            SqlFragments.AddParam(roadLayerCmd, "@uid", userId);
+            roadLayer = (await roadLayerCmd.ExecuteScalarAsync(ct)) as string ?? string.Empty;
+        }
+        var useDistanceBasedNumbering = FeatureTypes.RoadLayers.DispersedSettlement.Contains(roadLayer);
+
         await using (var rowsCmd = conn.CreateCommand())
         {
             rowsCmd.Transaction = tx;
@@ -135,6 +146,27 @@ public sealed class NumberEntrancesService(IDbContextFactory<AppDbContext> dbFac
             if (suggested < 0)
             {
                 throw new NumberSeriesExhaustedException(side);
+            }
+
+            // For dispersed-settlement roads, numbering is distance-based:
+            // road distance from the main urban area to the entrance projection
+            // + perpendicular distance (entrance to road). Rounded, no decimal.
+            var distanceNumber = useDistanceBasedNumbering
+                ? await TryComputeDistanceBasedNumberAsync(conn, tx, userId, roadId, id, ct)
+                : null;
+            if (distanceNumber.HasValue)
+            {
+                suggested = distanceNumber.Value;
+                // ensure parity and avoid collisions
+                if ((string.Equals(side, "left", StringComparison.OrdinalIgnoreCase) && suggested % 2 == 0)
+                    || (string.Equals(side, "right", StringComparison.OrdinalIgnoreCase) && suggested % 2 != 0))
+                {
+                    suggested += 1;
+                }
+                while (suggested <= 0 || usedNumbers[side].Contains(suggested))
+                {
+                    suggested += 2;
+                }
             }
 
             usedNumbers[side].Add(suggested);
@@ -202,6 +234,89 @@ public sealed class NumberEntrancesService(IDbContextFactory<AppDbContext> dbFac
         catch (ArgumentException)
         {
             return null; // unusable geometry: fall back to each entrance's stored side
+        }
+    }
+
+    /// <summary>
+    /// Distance-based numbering for dispersed settlements:
+    /// road distance from main urban settlement boundary to the entrance projection
+    /// on the road + perpendicular distance from entrance to road. Rounded to integer.
+    /// Returns null when required geometry is missing (fallback to sequential numbering).
+    /// </summary>
+    private static async Task<int?> TryComputeDistanceBasedNumberAsync(
+        DbConnection conn, DbTransaction tx, Guid userId, Guid roadId, Guid entranceId, CancellationToken ct)
+    {
+        await using var cmd = conn.CreateCommand();
+        cmd.Transaction = tx;
+        // Uses PostGIS geography for meter distances. Picks the closest main urban settlement
+        // (central_urban layer) for the same user; if none exists, returns null.
+#pragma warning disable S2077 // Table/fragment names are allowlist-validated; values are parameterized
+        cmd.CommandText = $@"
+WITH road AS (
+    SELECT ({SqlFragments.LineStringFromDataWithAlias("r")}) AS geom
+    FROM roads r
+    WHERE r.id = @rid AND r.user_id = @uid
+    LIMIT 1
+),
+entrance AS (
+    SELECT ST_SetSRID(ST_MakePoint((e.data::jsonb->>'lng')::double precision, (e.data::jsonb->>'lat')::double precision), 4326) AS geom
+    FROM {HeTable} e
+    WHERE e.id = @eid AND e.user_id = @uid
+    LIMIT 1
+),
+main_urban AS (
+    SELECT ST_Union({SqlFragments.PolygonFromDataWithAlias("a")}) AS geom
+    FROM areas a
+    WHERE a.user_id = @uid AND a.layer = @mainLayer
+),
+proj AS (
+    SELECT
+        road.geom AS road_geom,
+        entrance.geom AS ent_geom,
+        ST_LineLocatePoint(road.geom, entrance.geom) AS entrance_frac,
+        -- fraction of the road point closest to the main urban settlement (boundary)
+        ST_LineLocatePoint(road.geom, ST_ClosestPoint(road.geom, main_urban.geom)) AS urban_frac
+    FROM road, entrance, main_urban
+)
+SELECT
+    CASE
+        WHEN proj.road_geom IS NULL OR proj.ent_geom IS NULL THEN NULL
+        ELSE
+            (
+                -- road distance from the main urban area to the entrance projection
+                ST_Length(
+                    ST_LineSubstring(
+                        proj.road_geom,
+                        LEAST(proj.urban_frac, proj.entrance_frac),
+                        GREATEST(proj.urban_frac, proj.entrance_frac)
+                    )::geography
+                )
+                +
+                -- distance between the building entrance and the road (projection)
+                ST_Distance(proj.ent_geom::geography, ST_ClosestPoint(proj.road_geom, proj.ent_geom)::geography)
+            )
+    END AS meters
+FROM proj;";
+#pragma warning restore S2077
+        SqlFragments.AddParam(cmd, "@uid", userId);
+        SqlFragments.AddParam(cmd, "@rid", roadId);
+        SqlFragments.AddParam(cmd, "@eid", entranceId);
+        SqlFragments.AddParam(cmd, "@mainLayer", FeatureTypes.AreaLayers.CentralUrban);
+
+        try
+        {
+            var obj = await cmd.ExecuteScalarAsync(ct);
+            if (obj is null || obj is DBNull) return null;
+            var meters = Convert.ToDouble(obj, CultureInfo.InvariantCulture);
+            if (!double.IsFinite(meters) || meters < 0) return null;
+            var rounded = (int)Math.Round(meters, MidpointRounding.AwayFromZero);
+            // Keep a minimum of 1 so 0 doesn't appear as a house number.
+            return Math.Max(1, rounded);
+        }
+        catch
+        {
+            // Missing geometry/DB function issues should not break numbering; fall back.
+            return null;
         }
     }
 

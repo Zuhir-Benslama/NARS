@@ -54,7 +54,7 @@ describe("initSources", () => {
     expect(map.addSource).toHaveBeenCalledTimes(8)
     for (const name of [
       "boundaries",
-      "scattered",
+      "dispersed",
       "features",
       "selection",
       "endpoints",

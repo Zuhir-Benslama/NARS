@@ -36,7 +36,7 @@ public class ValidationServiceTests
     {
         using var db = CreateInMemoryDb("ValidationCentralUrban");
         var userId = Guid.NewGuid();
-        db.Areas.Add(new Area { Id = Guid.NewGuid(), UserId = userId, Layer = FeatureTypes.AreaLayers.Scattered, Label = "S", Data = "{}" });
+        db.Areas.Add(new Area { Id = Guid.NewGuid(), UserId = userId, Layer = FeatureTypes.AreaLayers.Dispersed, Label = "S", Data = "{}" });
         AddArea(db, FeatureTypes.AreaLayers.CentralUrban, userId);
         await db.SaveChangesAsync();
 
@@ -46,11 +46,11 @@ public class ValidationServiceTests
     }
 
     [Fact]
-    public async Task UserHasCentralUrbanAreaAsync_FalseWhenOnlyScatteredAreaExists()
+    public async Task UserHasCentralUrbanAreaAsync_FalseWhenOnlyDispersedAreaExists()
     {
         using var db = CreateInMemoryDb("ValidationNoCentral");
         var userId = Guid.NewGuid();
-        AddArea(db, FeatureTypes.AreaLayers.Scattered, userId);
+        AddArea(db, FeatureTypes.AreaLayers.Dispersed, userId);
         await db.SaveChangesAsync();
 
         var svc = CreateService(db);
@@ -113,11 +113,29 @@ public class ValidationServiceTests
         var userId = Guid.NewGuid();
         AddArea(db, FeatureTypes.AreaLayers.CentralUrban, userId);
         AddArea(db, FeatureTypes.AreaLayers.SecondaryUrban, userId);
-        AddArea(db, FeatureTypes.AreaLayers.Scattered, userId); // non-urban → excluded
+        AddArea(db, FeatureTypes.AreaLayers.Town, userId);
+        AddArea(db, FeatureTypes.AreaLayers.City, userId);
+        AddArea(db, FeatureTypes.AreaLayers.Dispersed, userId); // non-urban → excluded
         await db.SaveChangesAsync();
 
         var svc = CreateService(db);
 
-        Assert.Equal(2, await svc.CountUserUrbanAreasAsync(userId));
+        Assert.Equal(4, await svc.CountUserUrbanAreasAsync(userId));
+    }
+
+    [Fact]
+    public async Task CountUserSettlementsAsync_CountsAllSelectableSettlementLayers()
+    {
+        using var db = CreateInMemoryDb("ValidationCountSettlements");
+        var userId = Guid.NewGuid();
+        AddArea(db, FeatureTypes.AreaLayers.CentralUrban, userId);
+        AddArea(db, FeatureTypes.AreaLayers.Hamlet, userId);
+        AddArea(db, FeatureTypes.AreaLayers.Village, userId);
+        AddArea(db, FeatureTypes.AreaLayers.Dispersed, userId); // auto-computed, excluded
+        await db.SaveChangesAsync();
+
+        var svc = CreateService(db);
+
+        Assert.Equal(3, await svc.CountUserSettlementsAsync(userId));
     }
 }

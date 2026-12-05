@@ -30,6 +30,8 @@ import {
   roundaboutsRadiusError,
   plainRoundaboutsPlacementError,
 } from "../../lib/roundabouts"
+import { pointInDispersedArea } from "../rendering/geometry"
+import { DISTRICT_TYPES, ROAD_TYPES } from "../../phases"
 import { saveToDatabase } from "../features/feature-persistence"
 import { openModalForFeature } from "./draw-modal"
 import { getDrawingPhase, setSavingFeature, repatchMarker } from "./draw-state"
@@ -160,6 +162,43 @@ function checkRoundaboutsPlacement(geometry: GeoJSON.Geometry, isRoundabout: boo
       "error",
     )
     return false
+  }
+  return true
+}
+
+function checkDistrictPlacement(geometry: GeoJSON.Geometry, modalResult: ModalResult): boolean {
+  if (getDrawingPhase()?.key !== "districts") return true
+  const districtTypeKey = modalResult.type === "districts" ? modalResult.districtTypeKey : undefined
+  const districtType = DISTRICT_TYPES.find((d) => d.key === districtTypeKey)
+  if (!districtType || districtType.allowInDispersed) return true
+  if (geometry.type !== "Polygon") return true
+  const ring = geometry.coordinates?.[0] ?? []
+  // if any vertex falls in dispersed settlement, reject (similar to legacy scattered rule)
+  for (const c of ring) {
+    const lng = c[0]
+    const lat = c[1]
+    if (typeof lat === "number" && typeof lng === "number" && pointInDispersedArea(lat, lng)) {
+      showToast(t("alert_district_type_in_dispersed"), "error")
+      return false
+    }
+  }
+  return true
+}
+
+function checkRoadPlacement(geometry: GeoJSON.Geometry, modalResult: ModalResult): boolean {
+  if (getDrawingPhase()?.key !== "roads") return true
+  const roadTypeKey = modalResult.type === "roads" ? modalResult.roadTypeKey : undefined
+  const roadType = ROAD_TYPES.find((r) => r.key === roadTypeKey)
+  if (!roadType || roadType.category !== "dispersed") return true
+  if (geometry.type !== "LineString") return true
+  // Dispersed-settlement road types must be placed in dispersed settlements.
+  for (const c of geometry.coordinates ?? []) {
+    const lng = c[0]
+    const lat = c[1]
+    if (typeof lat === "number" && typeof lng === "number" && !pointInDispersedArea(lat, lng)) {
+      showToast(t("alert_road_type_in_dispersed_only"), "error")
+      return false
+    }
   }
   return true
 }
@@ -345,6 +384,14 @@ export async function completeDrawingWithGeometry(
   const isRoundabout =
     modalResult?.type === "roundabouts" && modalResult.roundaboutsTypeKey === "roundabout"
   if (modalResult && !checkRoundaboutsPlacement(geometry, isRoundabout)) {
+    deleteGeomanFeature(geomanFeatureData)
+    return
+  }
+  if (modalResult && !checkDistrictPlacement(geometry, modalResult)) {
+    deleteGeomanFeature(geomanFeatureData)
+    return
+  }
+  if (modalResult && !checkRoadPlacement(geometry, modalResult)) {
     deleteGeomanFeature(geomanFeatureData)
     return
   }

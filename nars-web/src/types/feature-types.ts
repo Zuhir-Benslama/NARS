@@ -8,18 +8,19 @@ export interface AreaType {
   key: string
   label: string
   color: string
+  urbanClassification?: "urban" | "dispersed"
 }
 
 export interface DistrictType {
   key: string
   label: string
-  allowInScattered?: boolean
+  allowInDispersed?: boolean
 }
 
 export interface RoadType {
   key: string
   label: string
-  category: "primary" | "secondary" | "tertiary"
+  category: "primary" | "secondary" | "tertiary" | "dispersed"
 }
 
 export interface PublicSpaceType {
@@ -33,13 +34,38 @@ export interface RoundaboutsSubtype {
   label: string
 }
 
-// NOTE: central_urban uses #c0392b (red) to visually distinguish it as the
-// primary area type. This intentionally differs from the areas phase color
-// (#8e44ad in phases.ts) which is used for phase navigation UI only.
-// secondary_urban uses #8e44ad matching the areas phase color.
+// Settlement types. Main/secondary urban areas are subtypes of urban areas.
+// "urbanClassification" is used for validation and UI grouping.
 export const AREA_TYPES: AreaType[] = [
-  { key: "central_urban", label: "Main Urban Area", color: "#c0392b" },
-  { key: "secondary_urban", label: "Secondary Urban Area", color: "#8e44ad" },
+  {
+    key: "central_urban",
+    label: "Main Urban Area",
+    color: "#c0392b",
+    urbanClassification: "urban",
+  },
+  {
+    key: "secondary_urban",
+    label: "Secondary Urban Area",
+    color: "#8e44ad",
+    urbanClassification: "urban",
+  },
+  {
+    key: "isolated_dwelling",
+    label: "Isolated dwelling",
+    color: "#7f8c8d",
+    urbanClassification: "dispersed",
+  },
+  { key: "hamlet", label: "Hamlet", color: "#95a5a6", urbanClassification: "dispersed" },
+  { key: "village", label: "Village", color: "#16a085", urbanClassification: "dispersed" },
+  {
+    key: "large_village",
+    label: "Large village",
+    color: "#1abc9c",
+    urbanClassification: "dispersed",
+  },
+  { key: "small_town", label: "Small town", color: "#d35400", urbanClassification: "dispersed" },
+  { key: "town", label: "Town", color: "#e67e22", urbanClassification: "urban" },
+  { key: "city", label: "City", color: "#c0392b", urbanClassification: "urban" },
 ]
 
 // ── District types ────────────────────────────────────────────────────
@@ -50,7 +76,7 @@ export const DISTRICT_TYPES: DistrictType[] = [
   { key: "urban_pole", label: "Urban Pole" },
   { key: "district", label: "District" },
   { key: "trad_activities_zone", label: "Trad. Activities Zone" },
-  { key: "industry_zone", label: "Industry Zone", allowInScattered: true },
+  { key: "industry_zone", label: "Industry Zone", allowInDispersed: true },
 ]
 
 // ── Roundabouts subtypes: plain city center vs. true roundabout ───────
@@ -70,6 +96,11 @@ export const ROAD_TYPES: RoadType[] = [
   { key: "lane", label: "Lane", category: "tertiary" },
   { key: "cul_de_sac", label: "Cul-de-sac", category: "tertiary" },
   { key: "way", label: "Way", category: "tertiary" },
+  // Dispersed-settlement road types
+  { key: "high_speed_motorway", label: "High speed motorway", category: "dispersed" },
+  { key: "national_road", label: "National road", category: "dispersed" },
+  { key: "wilaya_road", label: "Wilaya road", category: "dispersed" },
+  { key: "communal_road", label: "Communal road", category: "dispersed" },
 ]
 
 // ── Public space types ────────────────────────────────────────────────

@@ -208,7 +208,7 @@ public class FeatureService(
         return affected;
     }
 
-    public async ValueTask QueueScatteredRefreshAsync(Guid userId, int? communeId)
+    public async ValueTask QueueDispersedRefreshAsync(Guid userId, int? communeId)
     {
         if (communeId is null)
         {
@@ -219,14 +219,14 @@ public class FeatureService(
         {
             try
             {
-                var svc = sp.GetRequiredService<IScatteredAreaService>();
+                var svc = sp.GetRequiredService<IDispersedAreaService>();
                 // Background path: the recomputed GeoJSON is not streamed to any
                 // caller, so it is intentionally discarded here.
                 _ = await svc.RefreshAsync(userId, communeId.Value, ct);
             }
             catch (Exception ex)
             {
-                logger.LogError(ex, "Background refresh of scattered area failed");
+                logger.LogError(ex, "Background refresh of dispersed area failed");
             }
         });
 
@@ -237,7 +237,7 @@ public class FeatureService(
             // know the scattered layer is now stale. Surface it so the gap
             // between the acknowledged write and the recompute is visible.
             logger.LogWarning(
-                "Scattered-area recompute for user {UserId} commune {CommuneId} was dropped: background queue is full.",
+                "Dispersed-area recompute for user {UserId} commune {CommuneId} was dropped: background queue is full.",
                 userId, communeId.Value);
         }
     }

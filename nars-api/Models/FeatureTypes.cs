@@ -7,8 +7,10 @@ namespace NarsApi.Models;
 ///   area | road | district | house_entrance | public_building | public_space | roundabouts
 ///
 /// Sub-types / layers (Feature.Layer) per top-level type:
-///   area            → central_urban | secondary_urban | scattered (auto-computed)
+///   area            → central_urban | secondary_urban | dispersed (auto-computed)
+///                     + settlement types (isolated_dwelling, hamlet, village, large_village, small_town, town, city)
 ///   road            → boulevard | avenue | street | drive | lane | cul_de_sac | way
+///                     + dispersed-settlement roads: high_speed_motorway | national_road | wilaya_road | communal_road
 ///   district        → housing_estate | cite | urban_pole | district
 ///   house_entrance  → main_entrance | secondary_entrance
 ///   public_building → public_building
@@ -39,18 +41,55 @@ public static class FeatureTypes
 
     public static class AreaLayers
     {
+        // Urban settlement subtypes (kept layer keys for backward compat)
         public const string CentralUrban = "central_urban";
         public const string SecondaryUrban = "secondary_urban";
-        public const string Scattered = "scattered";  // auto-computed, never user-drawn
+
+        // Auto-computed dispersed (legacy key kept for stored data)
+        public const string Dispersed = "dispersed";
+        public const string Scattered = "scattered";  // legacy alias
+
+        // Settlement types (urban classification noted in comments)
+        public const string IsolatedDwelling = "isolated_dwelling"; // dispersed
+        public const string Hamlet = "hamlet"; // dispersed
+        public const string Village = "village"; // dispersed
+        public const string LargeVillage = "large_village"; // dispersed
+        public const string SmallTown = "small_town"; // dispersed
+        public const string Town = "town"; // urban
+        public const string City = "city"; // urban
+
+        public static readonly IReadOnlySet<string> SettlementTypes = new HashSet<string>
+        {
+            IsolatedDwelling, Hamlet, Village, LargeVillage, SmallTown, Town, City
+        };
+
+        public static readonly IReadOnlySet<string> DispersedSettlementTypes = new HashSet<string>
+        {
+            IsolatedDwelling, Hamlet, Village, LargeVillage, SmallTown
+        };
+
+        public static readonly IReadOnlySet<string> UrbanSettlementTypes = new HashSet<string>
+        {
+            Town, City
+        };
 
         public static readonly IReadOnlySet<string> All = new HashSet<string>
         {
-            CentralUrban, SecondaryUrban, Scattered
+            CentralUrban, SecondaryUrban, Dispersed, Dispersed,
+            IsolatedDwelling, Hamlet, Village, LargeVillage, SmallTown, Town, City
         };
 
+        /// <summary>Layers considered "urban" for containment/validation (subtypes of urban areas + urban settlement types).</summary>
         public static readonly IReadOnlySet<string> Urban = new HashSet<string>
         {
-            CentralUrban, SecondaryUrban
+            CentralUrban, SecondaryUrban, Town, City
+        };
+
+        /// <summary>All user-drawable/selectable area layers (excludes auto-computed dispersed/scattered).</summary>
+        public static readonly IReadOnlySet<string> Selectable = new HashSet<string>
+        {
+            CentralUrban, SecondaryUrban,
+            IsolatedDwelling, Hamlet, Village, LargeVillage, SmallTown, Town, City
         };
     }
 
@@ -64,14 +103,25 @@ public static class FeatureTypes
         public const string CulDeSac = "cul_de_sac";
         public const string Way = "way";
 
+        // Dispersed-settlement road types
+        public const string HighSpeedMotorway = "high_speed_motorway";
+        public const string NationalRoad = "national_road";
+        public const string WilayaRoad = "wilaya_road";
+        public const string CommunalRoad = "communal_road";
+
         public static readonly IReadOnlySet<string> All = new HashSet<string>
         {
-            Boulevard, Avenue, Street, Drive, Lane, CulDeSac, Way
+            Boulevard, Avenue, Street, Drive, Lane, CulDeSac, Way,
+            HighSpeedMotorway, NationalRoad, WilayaRoad, CommunalRoad
         };
 
         public static readonly IReadOnlySet<string> Primary = new HashSet<string> { Boulevard, Avenue };
         public static readonly IReadOnlySet<string> Secondary = new HashSet<string> { Street };
         public static readonly IReadOnlySet<string> Tertiary = new HashSet<string> { Drive, Lane, CulDeSac, Way };
+        public static readonly IReadOnlySet<string> DispersedSettlement = new HashSet<string>
+        {
+            HighSpeedMotorway, NationalRoad, WilayaRoad, CommunalRoad
+        };
     }
 
     public static class DistrictLayers

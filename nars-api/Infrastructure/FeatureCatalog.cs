@@ -29,7 +29,7 @@ public static class FeatureCatalog
             [
                 new LayerOption(FeatureTypes.AreaLayers.CentralUrban,   "Central Urban Area"),
                 new LayerOption(FeatureTypes.AreaLayers.SecondaryUrban, "Secondary Urban Area"),
-                new LayerOption(FeatureTypes.AreaLayers.Scattered,      "Scattered Area"),
+                new LayerOption(FeatureTypes.AreaLayers.Dispersed,      "Dispersed Area"),
             ]),
         new(Key: FeatureTypes.Road, Label: "Road", Icon: IconRoad,
             Layers:

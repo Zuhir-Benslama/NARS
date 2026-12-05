@@ -88,7 +88,7 @@ public record FeatureStatsResponse(
     long Total
 );
 
-public record ScatteredStatusResponse(
+public record DispersedStatusResponse(
     string? LastErrorTime,
     string? LastErrorMessage,
     bool HasError

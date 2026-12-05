@@ -21,11 +21,11 @@ public interface IFeatureService
     /// <summary>Deletes all roads owned by the user (with their house entrances and registry entries) and returns how many roads were deleted.</summary>
     Task<int> ClearAllRoadsAsync(Guid userId, CancellationToken ct);
     /// <summary>
-    /// Queues a background recompute of the user's scattered area layer after an
+    /// Queues a background recompute of the user's dispersed area layer after an
     /// area feature is created, updated, or deleted. No-op when the user has no
     /// commune scope.
     /// </summary>
-    ValueTask QueueScatteredRefreshAsync(Guid userId, int? communeId);
+    ValueTask QueueDispersedRefreshAsync(Guid userId, int? communeId);
 }
 
 public record UpdateFeatureCommand(

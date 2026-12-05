@@ -1,9 +1,9 @@
 import { describe, it, expect, beforeEach, vi } from "vitest"
 import {
   pointInMunicipalLimit,
-  pointInScatteredArea,
-  clearScatteredAreas,
-  addScatteredArea,
+  pointInDispersedArea,
+  clearDispersedAreas,
+  addDispersedArea,
   computeCircleRing,
   computeCircleRingForEdit,
   closeRing,
@@ -25,9 +25,9 @@ describe("geometry", () => {
     })
   })
 
-  describe("addScatteredArea & pointInScatteredArea", () => {
+  describe("addDispersedArea & pointInDispersedArea", () => {
     beforeEach(() => {
-      clearScatteredAreas()
+      clearDispersedAreas()
     })
 
     it("parses a Polygon GeoJSON string", () => {
@@ -42,9 +42,9 @@ describe("geometry", () => {
           ],
         ],
       })
-      addScatteredArea(geojson)
-      expect(pointInScatteredArea(5, 2)).toBe(true)
-      expect(pointInScatteredArea(20, 20)).toBe(false)
+      addDispersedArea(geojson)
+      expect(pointInDispersedArea(5, 2)).toBe(true)
+      expect(pointInDispersedArea(20, 20)).toBe(false)
     })
 
     it("parses a MultiPolygon GeoJSON string", () => {
@@ -61,8 +61,8 @@ describe("geometry", () => {
           ],
         ],
       })
-      addScatteredArea(geojson)
-      expect(pointInScatteredArea(5, 2)).toBe(true)
+      addDispersedArea(geojson)
+      expect(pointInDispersedArea(5, 2)).toBe(true)
     })
 
     it("rejects points inside holes", () => {
@@ -83,28 +83,28 @@ describe("geometry", () => {
           ],
         ],
       })
-      addScatteredArea(geojson)
-      expect(pointInScatteredArea(10, 1)).toBe(true)
-      expect(pointInScatteredArea(10, 10)).toBe(false)
+      addDispersedArea(geojson)
+      expect(pointInDispersedArea(10, 1)).toBe(true)
+      expect(pointInDispersedArea(10, 10)).toBe(false)
     })
 
     it("handles empty/null geometry string", () => {
-      clearScatteredAreas()
-      expect(pointInScatteredArea(0, 0)).toBe(false)
+      clearDispersedAreas()
+      expect(pointInDispersedArea(0, 0)).toBe(false)
     })
 
     it("handles invalid JSON gracefully", () => {
-      addScatteredArea("not-json")
-      expect(pointInScatteredArea(0, 0)).toBe(false)
+      addDispersedArea("not-json")
+      expect(pointInDispersedArea(0, 0)).toBe(false)
     })
 
     it("handles Polygon with no type field gracefully", () => {
-      addScatteredArea(JSON.stringify({}))
-      expect(pointInScatteredArea(0, 0)).toBe(false)
+      addDispersedArea(JSON.stringify({}))
+      expect(pointInDispersedArea(0, 0)).toBe(false)
     })
 
     it("accepts GeoJSON.Geometry object directly", () => {
-      addScatteredArea({
+      addDispersedArea({
         type: "Polygon",
         coordinates: [
           [
@@ -115,14 +115,14 @@ describe("geometry", () => {
           ],
         ],
       })
-      expect(pointInScatteredArea(5, 2)).toBe(true)
+      expect(pointInDispersedArea(5, 2)).toBe(true)
     })
 
     it("accumulates across multiple features until cleared", () => {
-      // Regression for the loadFromDatabase clobber bug: each scattered
+      // Regression for the loadFromDatabase clobber bug: each dispersed
       // feature is appended individually, so two disjoint polygons loaded in
       // sequence must BOTH stay hit-testable. The old self-resetting
-      // renderScatteredAreas silently kept only the last one.
+      // renderDispersedAreas silently kept only the last one.
       const polyA: GeoJSON.Geometry = {
         type: "Polygon",
         coordinates: [
@@ -145,15 +145,15 @@ describe("geometry", () => {
           ],
         ],
       }
-      addScatteredArea(polyA)
-      addScatteredArea(polyB)
-      expect(pointInScatteredArea(5, 2)).toBe(true) // inside A
-      expect(pointInScatteredArea(25, 22)).toBe(true) // inside B
-      expect(pointInScatteredArea(15, 15)).toBe(false)
+      addDispersedArea(polyA)
+      addDispersedArea(polyB)
+      expect(pointInDispersedArea(5, 2)).toBe(true) // inside A
+      expect(pointInDispersedArea(25, 22)).toBe(true) // inside B
+      expect(pointInDispersedArea(15, 15)).toBe(false)
 
-      clearScatteredAreas()
-      expect(pointInScatteredArea(5, 2)).toBe(false)
-      expect(pointInScatteredArea(25, 22)).toBe(false)
+      clearDispersedAreas()
+      expect(pointInDispersedArea(5, 2)).toBe(false)
+      expect(pointInDispersedArea(25, 22)).toBe(false)
     })
   })
 

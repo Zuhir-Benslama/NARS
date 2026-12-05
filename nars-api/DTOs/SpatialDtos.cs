@@ -14,7 +14,7 @@ public record RoadSideResponse(
     [property: JsonPropertyName("suggestedNumber")] int SuggestedNumber
 );
 
-public record ScatteredRefreshResponse(
+public record DispersedRefreshResponse(
     [property: JsonPropertyName("success")] bool Success,
     [property: JsonPropertyName("geojson")] string? GeoJson,
     [property: JsonPropertyName("message")] string Message

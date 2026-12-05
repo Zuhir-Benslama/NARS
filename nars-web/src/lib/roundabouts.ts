@@ -17,7 +17,7 @@ interface PlacementFeature {
   id?: string
 }
 
-const URBAN_AREA_LAYERS = new Set(["central_urban", "secondary_urban"])
+const URBAN_AREA_LAYERS = new Set(["central_urban", "secondary_urban", "town", "city"])
 
 /**
  * Canonical names for the roundabouts subtypes. The modal has no editable name
