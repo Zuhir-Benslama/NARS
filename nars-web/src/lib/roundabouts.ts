@@ -5,6 +5,7 @@
 // true roundabouts are not.
 
 import type { FeatureData, LatLng } from "../types"
+import { URBAN_AREA_TYPE_KEYS } from "../types/feature-types"
 import { ROUNDABOUTS_CONFIG } from "../config"
 
 export type RoundaboutsRadiusError = "too_small" | "too_large" | null
@@ -17,7 +18,7 @@ interface PlacementFeature {
   id?: string
 }
 
-const URBAN_AREA_LAYERS = new Set(["central_urban", "secondary_urban", "town", "city"])
+const URBAN_AREA_LAYERS = URBAN_AREA_TYPE_KEYS
 
 /**
  * Canonical names for the roundabouts subtypes. The modal has no editable name

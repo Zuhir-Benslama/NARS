@@ -15,7 +15,7 @@ import { useAppStore } from "../../stores/appStore"
 import { useLayerStore } from "../../stores/layerStore"
 import { useFeaturesStore } from "../../stores/featuresStore"
 import { useGenerationStore } from "../../stores/generationStore"
-import { PHASES } from "../../phases"
+import { PHASES, URBAN_AREA_TYPE_KEYS } from "../../phases"
 import { t } from "../../i18n"
 import { showToast } from "../../lib/toast"
 import { getUserMessageKey } from "../../lib/errors"
@@ -42,7 +42,7 @@ import {
 const { tiles, detect, save, done } = GEN_CONFIG.progressMilestones
 
 /** Area sub-types that count as urban (matches backend FeatureTypes.AreaLayers.Urban). */
-const URBAN_AREA_TYPES: ReadonlySet<string> = new Set(["central_urban", "secondary_urban"])
+const URBAN_AREA_TYPES: ReadonlySet<string> = URBAN_AREA_TYPE_KEYS
 
 /** Poll cadence while the worker pool is segmenting / accepting. */
 const JOB_POLL_INTERVAL_MS = 2_500

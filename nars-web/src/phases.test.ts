@@ -1,5 +1,12 @@
 import { describe, it, expect } from "vitest"
-import { PHASES, getApiLayerToPhase, getVisiblePhaseKeys } from "./phases"
+import {
+  AREA_TYPES,
+  PHASES,
+  DISPERSED_AREA_TYPE_KEYS,
+  URBAN_AREA_TYPE_KEYS,
+  getApiLayerToPhase,
+  getVisiblePhaseKeys,
+} from "./phases"
 
 describe("PHASES", () => {
   it("has exactly 8 phases", () => {
@@ -152,6 +159,29 @@ describe("getApiLayerToPhase", () => {
     const phaseKeys = new Set(PHASES.map((p) => p.key))
     for (const phaseKey of Object.values(map)) {
       expect(phaseKeys.has(phaseKey)).toBe(true)
+    }
+  })
+})
+
+describe("settlement classification", () => {
+  it("classifies main/secondary urban areas plus town and city as urban", () => {
+    expect([...URBAN_AREA_TYPE_KEYS].sort()).toEqual(
+      ["central_urban", "city", "secondary_urban", "town"].sort(),
+    )
+  })
+
+  it("classifies isolated dwelling through small town as dispersed", () => {
+    expect([...DISPERSED_AREA_TYPE_KEYS].sort()).toEqual(
+      ["hamlet", "isolated_dwelling", "large_village", "small_town", "village"].sort(),
+    )
+  })
+
+  it("partitions every area type into exactly one classification", () => {
+    const classified = new Set([...URBAN_AREA_TYPE_KEYS, ...DISPERSED_AREA_TYPE_KEYS])
+    expect(classified.size).toBe(URBAN_AREA_TYPE_KEYS.size + DISPERSED_AREA_TYPE_KEYS.size)
+    expect(classified.size).toBe(AREA_TYPES.length)
+    for (const area of AREA_TYPES) {
+      expect(classified.has(area.key)).toBe(true)
     }
   })
 })

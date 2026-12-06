@@ -10,11 +10,13 @@ import type { FeatureTypeKey } from "./types/features"
 
 import {
   AREA_TYPES,
+  DISPERSED_AREA_TYPE_KEYS,
   DISTRICT_TYPES,
   ROAD_TYPES,
   PUBLIC_SPACE_TYPES,
   PUBLIC_BUILDING_SECTORS,
   ROUNDABOUTS_SUBTYPES,
+  URBAN_AREA_TYPE_KEYS,
 } from "./types/feature-types"
 
 export type {
@@ -26,11 +28,13 @@ export type {
 } from "./types/feature-types"
 export {
   AREA_TYPES,
+  DISPERSED_AREA_TYPE_KEYS,
   DISTRICT_TYPES,
   ROAD_TYPES,
   PUBLIC_SPACE_TYPES,
   PUBLIC_BUILDING_SECTORS,
   ROUNDABOUTS_SUBTYPES,
+  URBAN_AREA_TYPE_KEYS,
 }
 
 // ─── PHASES ───────────────────────────────────────────────────────────

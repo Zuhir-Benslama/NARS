@@ -19,10 +19,9 @@ SET data = jsonb_set(
     '{type}',
     '"areas"'::jsonb,
     true
-)::text
+)
 WHERE layer = 'dispersed'
   AND data IS NOT NULL
-  AND data <> ''
   AND (data::jsonb ->> 'layer') = 'scattered';
 
 COMMIT;

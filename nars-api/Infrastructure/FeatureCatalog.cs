@@ -27,9 +27,16 @@ public static class FeatureCatalog
         new(Key: FeatureTypes.Area, Label: "Area", Icon: IconArea,
             Layers:
             [
-                new LayerOption(FeatureTypes.AreaLayers.CentralUrban,   "Central Urban Area"),
-                new LayerOption(FeatureTypes.AreaLayers.SecondaryUrban, "Secondary Urban Area"),
-                new LayerOption(FeatureTypes.AreaLayers.Dispersed,      "Dispersed Area"),
+                new LayerOption(FeatureTypes.AreaLayers.CentralUrban,     "Central Urban Area"),
+                new LayerOption(FeatureTypes.AreaLayers.SecondaryUrban,   "Secondary Urban Area"),
+                new LayerOption(FeatureTypes.AreaLayers.Dispersed,        "Dispersed Area"),
+                new LayerOption(FeatureTypes.AreaLayers.IsolatedDwelling, "Isolated Dwelling"),
+                new LayerOption(FeatureTypes.AreaLayers.Hamlet,           "Hamlet"),
+                new LayerOption(FeatureTypes.AreaLayers.Village,          "Village"),
+                new LayerOption(FeatureTypes.AreaLayers.LargeVillage,     "Large Village"),
+                new LayerOption(FeatureTypes.AreaLayers.SmallTown,        "Small Town"),
+                new LayerOption(FeatureTypes.AreaLayers.Town,             "Town"),
+                new LayerOption(FeatureTypes.AreaLayers.City,             "City"),
             ]),
         new(Key: FeatureTypes.Road, Label: "Road", Icon: IconRoad,
             Layers:
@@ -41,6 +48,10 @@ public static class FeatureCatalog
                 new LayerOption(FeatureTypes.RoadLayers.Lane,      "Lane",      "tertiary"),
                 new LayerOption(FeatureTypes.RoadLayers.CulDeSac,  "Cul-de-sac","tertiary"),
                 new LayerOption(FeatureTypes.RoadLayers.Way,       "Way",       "tertiary"),
+                new LayerOption(FeatureTypes.RoadLayers.HighSpeedMotorway, "High Speed Motorway", "dispersed"),
+                new LayerOption(FeatureTypes.RoadLayers.NationalRoad,      "National Road",       "dispersed"),
+                new LayerOption(FeatureTypes.RoadLayers.WilayaRoad,        "Wilaya Road",         "dispersed"),
+                new LayerOption(FeatureTypes.RoadLayers.CommunalRoad,      "Communal Road",       "dispersed"),
             ]),
         new(Key: FeatureTypes.District, Label: "District", Icon: IconDistrict,
             Layers:

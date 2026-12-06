@@ -18,6 +18,7 @@ import { useFeaturesStore } from "../../stores/featuresStore"
 
 import { showToast } from "../../lib/toast"
 import { roundaboutsSubtype } from "../../lib/roundabouts"
+import { URBAN_AREA_TYPE_KEYS } from "../../types/feature-types"
 import { debugError } from "../../utils/debug"
 import type { LayerEntry } from "../../types"
 import type { AreaFeatureData, RoundaboutsFeatureData, RoadFeatureData } from "../../types"
@@ -29,7 +30,7 @@ import { geographicDirection, orientFromRoundabouts } from "./road-orient"
 import { updateEndpointMarkers } from "./road-markers"
 import { numberOneRoad } from "../house-numbering"
 
-const URBAN_AREA_TYPES: ReadonlySet<string> = new Set(["central_urban", "secondary_urban"])
+const URBAN_AREA_TYPES: ReadonlySet<string> = URBAN_AREA_TYPE_KEYS
 
 interface Coord {
   lat: number

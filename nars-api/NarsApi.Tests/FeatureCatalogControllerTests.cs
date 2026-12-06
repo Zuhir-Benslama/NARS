@@ -60,6 +60,18 @@ public class FeatureCatalogControllerTests
     }
 
     [Fact]
+    public void GetFeatureTypes_ExposesEverySelectableAreaAndRoadLayer()
+    {
+        var types = FeatureCatalog.GetCatalog().ToDictionary(t => t.Key);
+
+        var areaLayers = types[FeatureTypes.Area].Layers.Select(l => l.Key).ToHashSet();
+        Assert.Empty(FeatureTypes.AreaLayers.Selectable.Except(areaLayers));
+
+        var roadLayers = types[FeatureTypes.Road].Layers.Select(l => l.Key).ToHashSet();
+        Assert.Empty(FeatureTypes.RoadLayers.All.Except(roadLayers));
+    }
+
+    [Fact]
     public void GetFeatureTypes_ExposesSingleRoundaboutsLayer()
     {
         var ok = Assert.IsType<OkObjectResult>(CreateController().GetFeatureTypes());

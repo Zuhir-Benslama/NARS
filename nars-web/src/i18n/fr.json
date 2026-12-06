@@ -275,7 +275,7 @@
   "modal_note_main_urban": "L'agglomération urbaine principale porte le nom de la commune.",
   "modal_note_zone_type_name": "Cette zone utilise le nom de son type.",
   "msg_confirm_remove": "Supprimer cet élément ?",
-  "phase_areas_hint": "Tracez la limite de la zone urbaine principale.",
+  "phase_areas_hint": "Tracez les limites des agglomérations.",
   "phase_areas_label": "Agglomérations",
   "phase_roundabouts_hint": "Placez des ronds-points.",
   "phase_roundabouts_label": "Ronds-points",
@@ -530,7 +530,7 @@
     "garden": "Jardin",
     "square": "Place"
   },
-  "label_area_type": "Type de zone",
+  "label_area_type": "Type d'agglomération",
   "label_sector": "Secteur",
   "label_building_type": "Type de bâtiment",
   "map_road_turn_too_sharp": "Road must not turn 90° or more.",

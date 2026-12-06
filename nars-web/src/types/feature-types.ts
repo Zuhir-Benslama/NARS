@@ -68,6 +68,21 @@ export const AREA_TYPES: AreaType[] = [
   { key: "city", label: "City", color: "#c0392b", urbanClassification: "urban" },
 ]
 
+/**
+ * Settlement type keys classified as "urban". Derived from AREA_TYPES so the
+ * classification never drifts from the type table (backend counterpart:
+ * FeatureTypes.AreaLayers.Urban). Used for urban-area containment rules and
+ * for bounding road generation/orientation to urban settlements.
+ */
+export const URBAN_AREA_TYPE_KEYS: ReadonlySet<string> = new Set(
+  AREA_TYPES.filter((a) => a.urbanClassification === "urban").map((a) => a.key),
+)
+
+/** Settlement type keys classified as "dispersed" (backend: DispersedSettlementTypes). */
+export const DISPERSED_AREA_TYPE_KEYS: ReadonlySet<string> = new Set(
+  AREA_TYPES.filter((a) => a.urbanClassification === "dispersed").map((a) => a.key),
+)
+
 // ── District types ────────────────────────────────────────────────────
 
 export const DISTRICT_TYPES: DistrictType[] = [
