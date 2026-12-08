@@ -31,6 +31,7 @@ import {
 import { isEditMode, commitEditMode, cancelEditMode } from "../edit/edit-mode"
 import { computeCircleRadius, computeCircleCenter } from "../rendering/geometry"
 import { undo } from "../undo"
+import { tracePolygonGeometry } from "./draw-trace"
 
 // ─── GEOMETRY HELPER ──────────────────────────────────────────────────────────
 
@@ -95,6 +96,12 @@ async function onFeatureCreated(e: GeomanCreateEvent): Promise<void> {
         coordinates: mp.coordinates[0],
       }
     }
+  }
+
+  // Live tracing already handled the drawn edges; this covers the implicit
+  // closing edge (last drawn vertex → first) that Geoman appends on finish.
+  if (shape === "polygon" && !isEditMode() && geometry.type === "Polygon") {
+    geometry = tracePolygonGeometry(geometry)
   }
 
   try {

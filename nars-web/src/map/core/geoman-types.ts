@@ -138,6 +138,11 @@ export interface GeomanMapMouseEvent extends MouseEvent {
 export interface GeomanDrawMarkerEntry {
   instance?: {
     remove?: () => void
+    setLngLat?: (lngLat: [number, number] | { lng: number; lat: number }) => void
+    getLngLat?: () => { lng: number; lat: number } | [number, number]
+  }
+  position?: {
+    coordinate?: [number, number]
   }
 }
 
@@ -161,6 +166,8 @@ export interface GeomanDrawFeatureData {
 export interface GeomanLineDrawer extends LineDrawer {
   featureData?: GeomanDrawFeatureData
   getFeatureGeoJson?: (options?: { withControlMarker?: boolean }) => GeoJSON.Feature
+  /** Appends new points for a click (Geoman internal; patched by draw-trace). */
+  getAddedLngLats?: (newLngLat: [number, number], markerInfo: unknown) => [number, number][]
   snappingHelper?: {
     setCustomSnappingCoordinates?: (key: unknown, coords: [number, number][]) => void
   }
@@ -170,6 +177,7 @@ export interface GeomanLineDrawer extends LineDrawer {
     markerPointer?: {
       marker?: maplibregl.Marker | null
     } | null
+    actionInstances?: ActionInstances
   } | null
 }
 

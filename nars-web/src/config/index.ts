@@ -104,6 +104,20 @@ export const SNAP_CONFIG = {
   phases: ["areas", "districts", "roads", "publicBuildings", "publicSpaces"] as const,
 
   /**
+   * Boundary tracing ("polyline snapping"): when a polygon edge starts and
+   * ends on an existing boundary, replace the straight edge with the boundary
+   * path so both shapes share the exact vertices.
+   */
+  trace: {
+    /** Max px from a drawn edge endpoint to a source ring to trace onto it. */
+    endpointTolerancePx: 12,
+    /** Edges shorter than this (px) are left untouched. */
+    minEdgePx: 6,
+    /** Endpoints within this (px) of a source vertex reuse its coordinate. */
+    vertexTolerancePx: 3,
+  } as const,
+
+  /**
    * Per-phase snap targets — defines what each phase can snap TO.
    * Based on Snapping.xlsx specification.
    * Key = phase being drawn, Value = array of phases it can snap to.

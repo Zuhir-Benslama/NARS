@@ -218,6 +218,140 @@ describe("getSnapRings", () => {
   })
 })
 
+describe("getTraceRings", () => {
+  function addPoly(phaseKey: string, id: string, coords: { lat: number; lng: number }[]) {
+    useLayerStore().addFeature(phaseKey, {
+      id,
+      dbId: id,
+      type: "polygon",
+      data: { type: phaseKey, label: "P", coordinates: coords },
+    } as any)
+  }
+
+  it("returns empty when there are no layer polygons and no boundary", () => {
+    expect(mod.getTraceRings(["areas"])).toEqual([])
+  })
+
+  it("returns layer polygons with their ids", () => {
+    addPoly("areas", "a1", [
+      { lat: 0, lng: 0 },
+      { lat: 1, lng: 0 },
+      { lat: 0, lng: 1 },
+    ])
+
+    const result = mod.getTraceRings(["areas"])
+
+    expect(result).toHaveLength(1)
+    expect(result[0].id).toBe("a1")
+    expect(result[0].ring).toHaveLength(3)
+  })
+
+  it("honors excludeId for layer entries", () => {
+    addPoly("areas", "keep", [
+      { lat: 0, lng: 0 },
+      { lat: 1, lng: 0 },
+      { lat: 0, lng: 1 },
+    ])
+    addPoly("areas", "skip", [
+      { lat: 2, lng: 2 },
+      { lat: 3, lng: 2 },
+      { lat: 2, lng: 3 },
+    ])
+
+    const result = mod.getTraceRings(["areas"], "skip")
+
+    expect(result).toHaveLength(1)
+    expect(result[0].id).toBe("keep")
+  })
+
+  it("skips non-polygon entries and short rings", () => {
+    useLayerStore().addFeature("areas", {
+      id: "line1",
+      dbId: "line1",
+      type: "line",
+      data: {
+        type: "areas",
+        label: "L",
+        coordinates: [
+          { lat: 0, lng: 0 },
+          { lat: 1, lng: 1 },
+        ],
+      },
+    } as any)
+    addPoly("areas", "short", [
+      { lat: 0, lng: 0 },
+      { lat: 1, lng: 0 },
+    ])
+
+    expect(mod.getTraceRings(["areas"])).toEqual([])
+  })
+
+  it("always includes commune boundary rings, even with empty phase keys", async () => {
+    _setCtx({
+      boundariesGeoJson: {
+        type: "FeatureCollection",
+        features: [
+          {
+            type: "Feature",
+            geometry: {
+              type: "Polygon",
+              coordinates: [
+                [
+                  [127.0, 36.0],
+                  [127.1, 36.0],
+                  [127.05, 36.1],
+                  [127.0, 36.0],
+                ],
+              ],
+            },
+            properties: {},
+          },
+        ],
+      },
+    } as any)
+
+    const result = mod.getTraceRings([])
+
+    expect(result).toHaveLength(1)
+    expect(result[0].id).toBe("commune-boundary:0")
+    expect(result[0].ring[0]).toEqual({ lat: 36.0, lng: 127.0 })
+  })
+
+  it("includes boundary rings alongside layer polygons", async () => {
+    addPoly("areas", "a1", [
+      { lat: 0, lng: 0 },
+      { lat: 1, lng: 0 },
+      { lat: 0, lng: 1 },
+    ])
+    _setCtx({
+      boundariesGeoJson: {
+        type: "FeatureCollection",
+        features: [
+          {
+            type: "Feature",
+            geometry: {
+              type: "Polygon",
+              coordinates: [
+                [
+                  [127.0, 36.0],
+                  [127.1, 36.0],
+                  [127.05, 36.1],
+                  [127.0, 36.0],
+                ],
+              ],
+            },
+            properties: {},
+          },
+        ],
+      },
+    } as any)
+
+    const result = mod.getTraceRings(["areas"])
+
+    expect(result.map((source) => source.id)).toEqual(["a1", "commune-boundary:0"])
+  })
+})
+
 describe("getRoadChains", () => {
   it("returns empty when phaseKeys does not include roads", () => {
     expect(mod.getRoadChains(["areas"])).toEqual([])

@@ -14,6 +14,7 @@ import { disposeNamingPanelLabels, initNamingPanelLabels } from "./rendering/pan
 import { MAP_CONFIG } from "../config"
 import { debugLog, debugWarn } from "../utils/debug"
 import { suppressGeomanFill, ensureGeomanDrawEdgesVisible } from "./edit/edit-mode"
+import { installPolygonTracePatch } from "./draw/draw-trace"
 
 let currentActiveStyle: maplibregl.StyleSpecification | undefined
 let _styleSwitchInFlight = false
@@ -243,8 +244,11 @@ async function initGeoman(
   // Load the geoman stylesheet together with the library so the editing
   // controls/vertex markers are styled the first time an edit session opens.
   await import("@geoman-io/maplibre-geoman-free/dist/maplibre-geoman.css")
-  const { createGeomanInstance } = await import("@geoman-io/maplibre-geoman-free")
+  const { createGeomanInstance, LineDrawer } = await import("@geoman-io/maplibre-geoman-free")
   getCtx().geoman = await createGeomanInstance(map, options)
+  if (LineDrawer && typeof LineDrawer.prototype?.getAddedLngLats === "function") {
+    installPolygonTracePatch(LineDrawer.prototype)
+  }
   suppressGeomanFill()
   ensureGeomanDrawEdgesVisible()
   map.doubleClickZoom.disable()

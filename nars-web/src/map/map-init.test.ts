@@ -50,6 +50,7 @@ vi.mock("maplibre-gl", () => ({
 
 vi.mock("@geoman-io/maplibre-geoman-free", () => ({
   createGeomanInstance: mockCreateGeoman,
+  LineDrawer: class {},
 }))
 
 vi.mock("./core/state", () => ({

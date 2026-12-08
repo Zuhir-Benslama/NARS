@@ -15,6 +15,7 @@ const {
   mockCancelEditMode,
   mockUndo,
   mockUpdateSelectionHighlight,
+  mockTracePolygonGeometry,
 } = vi.hoisted(() => ({
   mockBuildDrawControl: vi.fn(async () => {}),
   mockClearEdgeVisibilityPoll: vi.fn(),
@@ -28,6 +29,7 @@ const {
   mockCancelEditMode: vi.fn(async () => {}),
   mockUndo: vi.fn(async () => {}),
   mockUpdateSelectionHighlight: vi.fn(),
+  mockTracePolygonGeometry: vi.fn((geometry: unknown) => geometry),
 }))
 
 const { mockGetCtx, getSetCtx } = vi.hoisted(() => {
@@ -75,6 +77,10 @@ vi.mock("./draw-complete", () => ({
   getDrawingPhase: vi.fn(),
   isSavingFeature: vi.fn(() => false),
   removeLastVertex: mockRemoveLastVertex,
+}))
+
+vi.mock("./draw-trace", () => ({
+  tracePolygonGeometry: mockTracePolygonGeometry,
 }))
 
 vi.mock("../edit/edit-mode", () => ({
@@ -201,6 +207,7 @@ describe("onFeatureCreated (gm:create)", () => {
     const call = mockCompleteDrawingWithGeometry.mock.calls[0] as unknown as [any, string, any]
     const [geometry, drawType] = call
     expect(drawType).toBe("circle")
+    expect(mockTracePolygonGeometry).not.toHaveBeenCalled()
     expect(geometry.type).toBe("Point")
     expect(geometry.coordinates).toEqual([0.4, 0.4])
     expect(geometry.radius).toBeGreaterThan(0)
@@ -229,6 +236,7 @@ describe("onFeatureCreated (gm:create)", () => {
     const call = mockCompleteDrawingWithGeometry.mock.calls[0] as unknown as [any, string, any]
     const [geometry, drawType] = call
     expect(drawType).toBe("polygon")
+    expect(mockTracePolygonGeometry).toHaveBeenCalledTimes(1)
     expect(geometry.type).toBe("Polygon")
   })
 

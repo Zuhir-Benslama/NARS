@@ -7,6 +7,7 @@ import { getCtx } from "../core/state"
 import { useLayerStore } from "../../stores/layerStore"
 import { useSnapStore } from "../../stores/snapStore"
 import type { LayerState } from "../../stores/layerStore"
+import type { TraceRingSource } from "./polygon-trace"
 
 /** Called by snapping.ts when the exclude target changes. */
 export function setSnapSourceExclude(id: string | null): void {
@@ -15,6 +16,47 @@ export function setSnapSourceExclude(id: string | null): void {
 
 function resolveExclude(excludeId?: string | null): string | null {
   return excludeId ?? useSnapStore().snapExclude
+}
+
+/** Commune boundary rings, tagged with synthetic ids for boundary tracing. */
+function collectBoundaryRings(): TraceRingSource[] {
+  const out: TraceRingSource[] = []
+  const boundariesGeoJson = getCtx().boundariesGeoJson
+  if (!boundariesGeoJson) return out
+
+  let ringIndex = 0
+  const extractRings = (coords: unknown): void => {
+    if (!Array.isArray(coords) || coords.length === 0) return
+    const head = (coords as unknown[])[0]
+    const isLinearRing =
+      Array.isArray(head) &&
+      head.length >= 2 &&
+      typeof head[0] === "number" &&
+      typeof head[1] === "number"
+    if (isLinearRing) {
+      const ring = (coords as [number, number][]).map(([lng, lat]) => ({
+        lat,
+        lng,
+      }))
+      if (ring.length >= 3) {
+        out.push({ id: `commune-boundary:${ringIndex++}`, ring })
+      }
+      return
+    }
+    for (const part of coords as unknown[]) extractRings(part)
+  }
+
+  for (const feature of boundariesGeoJson.features) {
+    const geom = feature.geometry
+    if (geom.type === "Polygon") {
+      geom.coordinates.forEach((ring: unknown) => extractRings(ring))
+    } else if (geom.type === "MultiPolygon") {
+      geom.coordinates.forEach((poly: unknown) =>
+        (poly as unknown[]).forEach((ring: unknown) => extractRings(ring)),
+      )
+    }
+  }
+  return out
 }
 
 /** Rings from polygon feature layers (areas, districts, publicBuildings, publicSpaces) */
@@ -39,39 +81,37 @@ export function getSnapRings(
   }
 
   // Commune boundary rings (matching reference: boundariesLayer)
-  const boundariesGeoJson = getCtx().boundariesGeoJson
-  if (boundariesGeoJson) {
-    const extractRings = (coords: unknown): void => {
-      if (!Array.isArray(coords) || coords.length === 0) return
-      const head = (coords as unknown[])[0]
-      const isLinearRing =
-        Array.isArray(head) &&
-        head.length >= 2 &&
-        typeof head[0] === "number" &&
-        typeof head[1] === "number"
-      if (isLinearRing) {
-        const ring = (coords as [number, number][]).map(([lng, lat]) => ({
-          lat,
-          lng,
-        }))
-        if (ring.length >= 3) rings.push(ring)
-        return
-      }
-      for (const part of coords as unknown[]) extractRings(part)
-    }
-    for (const feature of boundariesGeoJson.features) {
-      const geom = feature.geometry
-      if (geom.type === "Polygon") {
-        geom.coordinates.forEach((ring: unknown) => extractRings(ring))
-      } else if (geom.type === "MultiPolygon") {
-        geom.coordinates.forEach((poly: unknown) =>
-          (poly as unknown[]).forEach((ring: unknown) => extractRings(ring)),
-        )
-      }
+  for (const source of collectBoundaryRings()) rings.push(source.ring)
+
+  return rings
+}
+
+/**
+ * Polygon rings usable as boundary-trace sources, tagged with their origin id.
+ *
+ * Includes polygon feature layers for the given phase keys AND every commune
+ * boundary ring (boundaries are always valid trace targets regardless of the
+ * current phase's snap targets). `excludeId` only excludes layer entries.
+ */
+export function getTraceRings(phaseKeys: string[], excludeId?: string | null): TraceRingSource[] {
+  const exclude = resolveExclude(excludeId)
+  const sources: TraceRingSource[] = []
+  const layerStore = useLayerStore()
+  const state = layerStore.$state
+  for (const key of phaseKeys) {
+    const entries = state[key as keyof LayerState]
+    if (!entries) continue
+    for (const entry of entries) {
+      if (entry.id === exclude) continue
+      if (entry.type !== "polygon") continue
+      const coords = entry.data.coordinates
+      if (!coords || coords.length < 3) continue
+      sources.push({ id: String(entry.id), ring: coords })
     }
   }
 
-  return rings
+  sources.push(...collectBoundaryRings())
+  return sources
 }
 
 /** Road chains from roads layer */
