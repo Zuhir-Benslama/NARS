@@ -91,14 +91,16 @@ export const MAP_CONFIG = {
 
 // ─── SNAPPING CONFIGURATION ───────────────────────────────────────────────────
 
+const SNAP_THRESHOLDS = {
+  vertex: 40,
+  edge: 40,
+  circle: 20,
+  midpoint: 20,
+} as const
+
 export const SNAP_CONFIG = {
   /** Per-type snap thresholds in pixels */
-  thresholds: {
-    vertex: 40,
-    edge: 40,
-    circle: 20,
-    midpoint: 20,
-  } as const,
+  thresholds: SNAP_THRESHOLDS,
 
   /** Phases that support snapping (polygon/polyline geometry only) */
   phases: ["areas", "districts", "roads", "publicBuildings", "publicSpaces"] as const,
@@ -112,13 +114,12 @@ export const SNAP_CONFIG = {
     /** Edges shorter than this (px) are left untouched. */
     minEdgePx: 6,
     /**
-     * A boundary is used only when its farthest hit from an endpoint is no
-     * farther than this fraction of the drawn edge's length. This replaces the
-     * old fixed pixel cap, so a long edge can trace even when its clicked
-     * endpoints sit well off the boundary, while a small shape drawn far from
-     * every boundary never snaps to a remote one.
+     * An endpoint farther than this from a boundary never traces onto it. Tied
+     * to the vertex/edge snap distance so an edge traces exactly when its ends
+     * are close enough for snapping to engage — features beyond snapping range
+     * are left alone.
      */
-    maxEndpointDistanceRatio: 2,
+    endpointTolerancePx: Math.max(SNAP_THRESHOLDS.vertex, SNAP_THRESHOLDS.edge),
     /**
      * The traced boundary path must be at least this fraction of the drawn
      * edge's length. Rejects a candidate ring that happens to be near both

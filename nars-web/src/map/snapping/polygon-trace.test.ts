@@ -11,7 +11,8 @@ const project = (ll: [number, number]) => ({ x: ll[0] * 100, y: ll[1] * 100 })
 const unproject = (pt: [number, number]) => ({ lng: pt[0] / 100, lat: pt[1] / 100 })
 
 const OPTIONS: TraceEdgeOptions = {
-  maxEndpointDistanceRatio: 2,
+  endpointTolerancePx: 40,
+  minPathRatio: 0.5,
   minEdgePx: 6,
   vertexTolerancePx: 3,
 }
@@ -203,8 +204,8 @@ describe("traceEdge", () => {
       [0, 10],
     ])
 
-    // 20px off the boundary — the old fixed 12px cap rejected this, but the
-    // allowance now scales with the 800px edge length.
+    // 20px off the boundary — the old fixed 12px cap rejected this, but it is
+    // still within the snapping distance.
     const result = traceEdge([1, 0.2], [9, 0.2], projected([ring]), project, unproject, OPTIONS)
 
     expect(result).not.toBeNull()
@@ -216,6 +217,21 @@ describe("traceEdge", () => {
     ])
   })
 
+  it("ignores boundaries beyond the snapping distance", () => {
+    const ring = sourceFromLngLat("a", [
+      [0, 0],
+      [10, 0],
+      [10, 10],
+      [0, 10],
+    ])
+
+    // A 1000px edge, but 60px off the boundary — farther than the 40px snap
+    // distance, so it must not be pulled onto the ring.
+    expect(
+      traceEdge([1, 10.6], [9, 10.6], projected([ring]), project, unproject, OPTIONS),
+    ).toBeNull()
+  })
+
   it("returns null when a short edge is far from every boundary", () => {
     const ring = sourceFromLngLat("a", [
       [0, 0],
@@ -224,7 +240,7 @@ describe("traceEdge", () => {
       [0, 1],
     ])
 
-    // 100px edge, 900px away from the ring: the scaled allowance rejects it.
+    // 100px edge, 900px away from the ring: rejected by the snap distance.
     expect(traceEdge([0, 10], [1, 10], projected([ring]), project, unproject, OPTIONS)).toBeNull()
   })
 

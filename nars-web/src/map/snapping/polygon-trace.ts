@@ -33,12 +33,10 @@ export interface ProjectedTraceRing {
 
 export interface TraceEdgeOptions {
   /**
-   * A source ring is eligible when its farthest hit from either endpoint is
-   * within this fraction of the drawn edge's length. There is intentionally no
-   * fixed pixel cap, so long edges can trace even when the clicked points are
-   * some distance off the boundary.
+   * Max px from a drawn endpoint to a source ring for the edge to trace. Should
+   * match the snapping distance, so features beyond snap range are ignored.
    */
-  maxEndpointDistanceRatio: number
+  endpointTolerancePx: number
   /** The traced path must be at least this fraction of the edge length. */
   minPathRatio?: number
   /** Edges shorter than this (px) are left alone. */
@@ -273,22 +271,18 @@ export function traceEdge(
   const chordPx = Math.hypot(nextPx.x - prevPx.x, nextPx.y - prevPx.y)
   if (chordPx < options.minEdgePx) return null
 
-  // Scale the endpoint allowance with the edge length instead of a fixed pixel
-  // cap: drawing a long shared boundary should still trace when the clicked
-  // endpoints are not exactly on it, while a tiny shape far from every boundary
-  // is not pulled onto one.
-  const maxEndpointDist = chordPx * options.maxEndpointDistanceRatio
+  // Endpoint distance is capped at the snapping distance, so an edge is never
+  // pulled onto a feature the user is not close enough to snap to.
   const minPathPx = chordPx * (options.minPathRatio ?? DEFAULT_MIN_PATH_RATIO)
   const vertexTolerancePx = options.vertexTolerancePx ?? DEFAULT_VERTEX_TOLERANCE_PX
   let best: EdgeCandidate | null = null
 
   for (const ring of projectedRings) {
     const prevHit = nearestOnRing(prevPx.x, prevPx.y, ring)
-    if (!prevHit) continue
+    if (!prevHit || prevHit.dist > options.endpointTolerancePx) continue
     const nextHit = nearestOnRing(nextPx.x, nextPx.y, ring)
-    if (!nextHit) continue
+    if (!nextHit || nextHit.dist > options.endpointTolerancePx) continue
     const endpointDist = Math.max(prevHit.dist, nextHit.dist)
-    if (endpointDist > maxEndpointDist) continue
 
     const arcA = arcPosition(ring, prevHit)
     const arcB = arcPosition(ring, nextHit)
