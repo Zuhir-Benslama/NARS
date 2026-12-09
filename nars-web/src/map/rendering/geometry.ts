@@ -47,6 +47,43 @@ export function pointInMunicipalLimit(lat: number, lng: number): boolean {
   return _municipalLimitRings.some((r) => pointInRing(lat, lng, r))
 }
 
+/**
+ * Returns true when every vertex of the geometry lies inside the loaded
+ * commune boundary. When no boundary has been loaded (empty rings) this is a
+ * safe no-op so drawing is never blocked by a missing boundary.
+ */
+export function geometryWithinMunicipalLimit(
+  geometry: GeoJSON.Geometry & { radius?: number },
+): boolean {
+  if (_municipalLimitRings.length === 0) return true
+
+  if (geometry.type === "Point") {
+    const [lng, lat] = geometry.coordinates as [number, number]
+    if (!pointInMunicipalLimit(lat, lng)) return false
+    const radius = (geometry as { radius?: number }).radius
+    if (typeof radius === "number" && radius > 0) {
+      // Sample the circumference so a circle can't straddle the boundary while
+      // its center is inside.
+      const ring = _computeCircleRing(lat, lng, radius, 16)
+      return ring.every(([clng, clat]) => pointInMunicipalLimit(clat, clng))
+    }
+    return true
+  }
+
+  if (geometry.type === "LineString") {
+    return (geometry.coordinates as [number, number][]).every(([lng, lat]) =>
+      pointInMunicipalLimit(lat, lng),
+    )
+  }
+
+  if (geometry.type === "Polygon") {
+    const ring = (geometry.coordinates[0] ?? []) as [number, number][]
+    return ring.every(([lng, lat]) => pointInMunicipalLimit(lat, lng))
+  }
+
+  return true
+}
+
 // ─── DISPERSED AREAS ──────────────────────────────────────────────────────────
 
 interface DispersedPoly {

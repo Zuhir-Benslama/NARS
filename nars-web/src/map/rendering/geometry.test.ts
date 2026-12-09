@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, vi } from "vitest"
 import {
   pointInMunicipalLimit,
+  geometryWithinMunicipalLimit,
   pointInDispersedArea,
   clearDispersedAreas,
   addDispersedArea,
@@ -283,6 +284,88 @@ describe("geometry", () => {
         [0, 10],
       ]
       expect(computeCircleCenter(coords)).toEqual({ lat: 10, lng: 5 })
+    })
+  })
+
+  describe("geometryWithinMunicipalLimit", () => {
+    it("allows anything when no boundary is loaded", () => {
+      resetGeometryState()
+      expect(geometryWithinMunicipalLimit({ type: "Point", coordinates: [3.15, 36.7] })).toBe(true)
+    })
+
+    it("rejects a point outside the boundary and accepts one inside", async () => {
+      const geometry = {
+        type: "Polygon",
+        coordinates: [
+          [
+            [36.6, 3.1],
+            [36.6, 3.2],
+            [36.8, 3.2],
+            [36.8, 3.1],
+            [36.6, 3.1],
+          ],
+        ],
+      }
+      mockApiFetch.mockResolvedValue(
+        createMockSuccessResponse({ geometry: JSON.stringify(geometry) }),
+      )
+      _setCtx({ map: { fitBounds: vi.fn() } as any, boundariesSource: { setData: vi.fn() } as any })
+      await displayCommuneBoundary(1)
+
+      expect(geometryWithinMunicipalLimit({ type: "Point", coordinates: [3.15, 36.7] })).toBe(true)
+      expect(geometryWithinMunicipalLimit({ type: "Point", coordinates: [0, 0] })).toBe(false)
+    })
+
+    it("rejects a line/polygon when any vertex is outside", async () => {
+      const boundary = {
+        type: "Polygon",
+        coordinates: [
+          [
+            [36.6, 3.1],
+            [36.6, 3.2],
+            [36.8, 3.2],
+            [36.8, 3.1],
+            [36.6, 3.1],
+          ],
+        ],
+      }
+      mockApiFetch.mockResolvedValue(
+        createMockSuccessResponse({ geometry: JSON.stringify(boundary) }),
+      )
+      _setCtx({ map: { fitBounds: vi.fn() } as any, boundariesSource: { setData: vi.fn() } as any })
+      await displayCommuneBoundary(1)
+
+      expect(
+        geometryWithinMunicipalLimit({
+          type: "LineString",
+          coordinates: [
+            [3.15, 36.7],
+            [3.16, 36.71],
+          ],
+        }),
+      ).toBe(true)
+      expect(
+        geometryWithinMunicipalLimit({
+          type: "LineString",
+          coordinates: [
+            [3.15, 36.7],
+            [0, 0],
+          ],
+        }),
+      ).toBe(false)
+      expect(
+        geometryWithinMunicipalLimit({
+          type: "Polygon",
+          coordinates: [
+            [
+              [3.12, 36.65],
+              [3.18, 36.65],
+              [3.18, 36.75],
+              [3.12, 36.65],
+            ],
+          ],
+        }),
+      ).toBe(true)
     })
   })
 

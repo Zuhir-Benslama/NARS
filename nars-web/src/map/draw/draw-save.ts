@@ -30,7 +30,7 @@ import {
   roundaboutsRadiusError,
   plainRoundaboutsPlacementError,
 } from "../../lib/roundabouts"
-import { pointInDispersedArea } from "../rendering/geometry"
+import { geometryWithinMunicipalLimit, pointInDispersedArea } from "../rendering/geometry"
 import { DISTRICT_TYPES, ROAD_TYPES } from "../../phases"
 import { saveToDatabase } from "../features/feature-persistence"
 import { openModalForFeature } from "./draw-modal"
@@ -451,6 +451,12 @@ function validateGeometry(
   geomanFeatureData: Record<string, unknown>,
 ): boolean {
   const cleanup = () => deleteGeomanFeature(geomanFeatureData)
+
+  if (!geometryWithinMunicipalLimit(geometry as GeoJSON.Geometry & { radius?: number })) {
+    showToast(t("alert_outside_boundary", { feature: phase.label }), "error")
+    cleanup()
+    return false
+  }
 
   // A degenerate marker at (0,0) is a placeholder, not a map position. It used
   // to be persisted as an entrance and hold the even/odd slot that belongs to

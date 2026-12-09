@@ -7,7 +7,11 @@ import { getCtx } from "../core/state"
 import { useFeaturesStore } from "../../stores/featuresStore"
 import { useDraftsStore } from "../../stores/draftsStore"
 import { useLayerStore } from "../../stores/layerStore"
-import { computeCircleRadius, computeCircleCenter } from "../rendering/geometry"
+import {
+  computeCircleRadius,
+  computeCircleCenter,
+  geometryWithinMunicipalLimit,
+} from "../rendering/geometry"
 import { showToast } from "../../lib/toast"
 import { t } from "../../i18n"
 import { debugError } from "../../utils/debug"
@@ -201,6 +205,23 @@ export async function commitEditMode(): Promise<void> {
     if (getActiveGeomanFeatureId() && getCtx().geoman) {
       const ok = await readGeomanGeometry(entry)
       if (!ok) return
+    }
+
+    // Reject edits that move a feature outside the commune boundary.
+    const editedGeometry = featureDataToGeometry(
+      {
+        lat: (entry.data as { lat?: number }).lat,
+        lng: (entry.data as { lng?: number }).lng,
+        radius: (entry.data as { radius?: number }).radius,
+        coordinates: (entry.data as { coordinates?: LatLng[] }).coordinates,
+      },
+      entry.type,
+    ) as GeoJSON.Geometry & { radius?: number }
+    if (!geometryWithinMunicipalLimit(editedGeometry)) {
+      const phase = PHASES.find((p) => p.key === entry.data.type)
+      showToast(t("alert_outside_boundary", { feature: phase?.label ?? entry.data.type }), "error")
+      await cancelEditMode()
+      return
     }
 
     // Moving the plain city-center subtype must preserve the 0-or-1-per-urban-area rule.
