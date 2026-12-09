@@ -11,7 +11,7 @@ const project = (ll: [number, number]) => ({ x: ll[0] * 100, y: ll[1] * 100 })
 const unproject = (pt: [number, number]) => ({ lng: pt[0] / 100, lat: pt[1] / 100 })
 
 const OPTIONS: TraceEdgeOptions = {
-  endpointTolerancePx: 12,
+  maxEndpointDistanceRatio: 2,
   minEdgePx: 6,
   vertexTolerancePx: 3,
 }
@@ -193,7 +193,7 @@ describe("traceEdge", () => {
     ).toBeNull()
   })
 
-  it("returns null when an endpoint is outside the tolerance", () => {
+  it("traces long edges whose endpoints are beyond the old fixed pixel cap", () => {
     const ring = sourceFromLngLat("a", [
       [0, 0],
       [3, 0],
@@ -203,10 +203,29 @@ describe("traceEdge", () => {
       [0, 10],
     ])
 
-    // 50px outside the polygon's right edge.
-    expect(
-      traceEdge([0, 0], [10.5, 0.3], projected([ring]), project, unproject, OPTIONS),
-    ).toBeNull()
+    // 20px off the boundary — the old fixed 12px cap rejected this, but the
+    // allowance now scales with the 800px edge length.
+    const result = traceEdge([1, 0.2], [9, 0.2], projected([ring]), project, unproject, OPTIONS)
+
+    expect(result).not.toBeNull()
+    expect(result!.snappedPrev[1]).toBeCloseTo(0)
+    expect(result!.snappedNext[1]).toBeCloseTo(0)
+    expect(result!.intermediates).toEqual([
+      [3, 0],
+      [6, 0],
+    ])
+  })
+
+  it("returns null when a short edge is far from every boundary", () => {
+    const ring = sourceFromLngLat("a", [
+      [0, 0],
+      [1, 0],
+      [1, 1],
+      [0, 1],
+    ])
+
+    // 100px edge, 900px away from the ring: the scaled allowance rejects it.
+    expect(traceEdge([0, 10], [1, 10], projected([ring]), project, unproject, OPTIONS)).toBeNull()
   })
 
   it("ignores edges shorter than minEdgePx", () => {

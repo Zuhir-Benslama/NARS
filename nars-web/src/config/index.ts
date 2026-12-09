@@ -109,10 +109,22 @@ export const SNAP_CONFIG = {
    * path so both shapes share the exact vertices.
    */
   trace: {
-    /** Max px from a drawn edge endpoint to a source ring to trace onto it. */
-    endpointTolerancePx: 12,
     /** Edges shorter than this (px) are left untouched. */
     minEdgePx: 6,
+    /**
+     * A boundary is used only when its farthest hit from an endpoint is no
+     * farther than this fraction of the drawn edge's length. This replaces the
+     * old fixed pixel cap, so a long edge can trace even when its clicked
+     * endpoints sit well off the boundary, while a small shape drawn far from
+     * every boundary never snaps to a remote one.
+     */
+    maxEndpointDistanceRatio: 2,
+    /**
+     * The traced boundary path must be at least this fraction of the drawn
+     * edge's length. Rejects a candidate ring that happens to be near both
+     * endpoints but would replace the edge with a tiny, unrelated corner.
+     */
+    minPathRatio: 0.5,
     /** Endpoints within this (px) of a source vertex reuse its coordinate. */
     vertexTolerancePx: 3,
   } as const,

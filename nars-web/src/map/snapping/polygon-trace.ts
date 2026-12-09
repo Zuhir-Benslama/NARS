@@ -32,8 +32,15 @@ export interface ProjectedTraceRing {
 }
 
 export interface TraceEdgeOptions {
-  /** Max px from a drawn endpoint to a source ring for the edge to trace. */
-  endpointTolerancePx: number
+  /**
+   * A source ring is eligible when its farthest hit from either endpoint is
+   * within this fraction of the drawn edge's length. There is intentionally no
+   * fixed pixel cap, so long edges can trace even when the clicked points are
+   * some distance off the boundary.
+   */
+  maxEndpointDistanceRatio: number
+  /** The traced path must be at least this fraction of the edge length. */
+  minPathRatio?: number
   /** Edges shorter than this (px) are left alone. */
   minEdgePx: number
   /** Endpoints within this of a source vertex reuse that exact coordinate. */
@@ -53,6 +60,7 @@ export type TraceProjectFn = (ll: [number, number]) => { x: number; y: number }
 export type TraceUnprojectFn = (pt: [number, number]) => { lng: number; lat: number }
 
 const DEFAULT_VERTEX_TOLERANCE_PX = 3
+const DEFAULT_MIN_PATH_RATIO = 0.5
 const EPS = 1e-9
 
 interface RingHit {
@@ -265,14 +273,22 @@ export function traceEdge(
   const chordPx = Math.hypot(nextPx.x - prevPx.x, nextPx.y - prevPx.y)
   if (chordPx < options.minEdgePx) return null
 
+  // Scale the endpoint allowance with the edge length instead of a fixed pixel
+  // cap: drawing a long shared boundary should still trace when the clicked
+  // endpoints are not exactly on it, while a tiny shape far from every boundary
+  // is not pulled onto one.
+  const maxEndpointDist = chordPx * options.maxEndpointDistanceRatio
+  const minPathPx = chordPx * (options.minPathRatio ?? DEFAULT_MIN_PATH_RATIO)
   const vertexTolerancePx = options.vertexTolerancePx ?? DEFAULT_VERTEX_TOLERANCE_PX
   let best: EdgeCandidate | null = null
 
   for (const ring of projectedRings) {
     const prevHit = nearestOnRing(prevPx.x, prevPx.y, ring)
-    if (!prevHit || prevHit.dist > options.endpointTolerancePx) continue
+    if (!prevHit) continue
     const nextHit = nearestOnRing(nextPx.x, nextPx.y, ring)
-    if (!nextHit || nextHit.dist > options.endpointTolerancePx) continue
+    if (!nextHit) continue
+    const endpointDist = Math.max(prevHit.dist, nextHit.dist)
+    if (endpointDist > maxEndpointDist) continue
 
     const arcA = arcPosition(ring, prevHit)
     const arcB = arcPosition(ring, nextHit)
@@ -288,6 +304,8 @@ export function traceEdge(
       intermediates = verticesBetween(ring, arcB, arcA).reverse()
       pathLengthPx = backwardLen
     }
+
+    if (pathLengthPx < minPathPx - EPS) continue
 
     const snappedPrev = resolveSnappedEndpoint(
       ring,
@@ -312,7 +330,7 @@ export function traceEdge(
       snappedNext,
       intermediates,
       pathLengthPx,
-      maxEndpointDist: Math.max(prevHit.dist, nextHit.dist),
+      maxEndpointDist: endpointDist,
     }
 
     if (
