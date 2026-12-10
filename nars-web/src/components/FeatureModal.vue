@@ -197,7 +197,7 @@
           <span class="req">*</span>
         </label>
         <select v-model="modalStore.roadTypeKey" class="modal-input">
-          <option v-for="r in ROAD_TYPES" :key="r.key" :value="r.key">
+          <option v-for="r in availableRoadTypes" :key="r.key" :value="r.key">
             {{ t("featureTypes." + r.key) }}
           </option>
         </select>
@@ -279,6 +279,18 @@ const isZoneWithTypeName = computed(
     (modalStore.districtTypeKey === "trad_activities_zone" ||
       modalStore.districtTypeKey === "industry_zone"),
 )
+
+// Road types allowed at the drawn location: urban types inside a main/secondary
+// urban area, dispersed types outside it. The currently edited type is kept in
+// the list even if legacy data put it on the wrong side of the boundary.
+const availableRoadTypes = computed(() => {
+  const inUrban = modalStore.roadInUrbanArea !== false
+  const filtered = ROAD_TYPES.filter((r) =>
+    inUrban ? r.category !== "dispersed" : r.category === "dispersed",
+  )
+  const current = ROAD_TYPES.find((r) => r.key === modalStore.roadTypeKey)
+  return current && !filtered.includes(current) ? [...filtered, current] : filtered
+})
 
 // ── Watchers ──────────────────────────────────────────────────────────────────
 

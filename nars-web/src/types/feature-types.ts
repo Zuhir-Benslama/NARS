@@ -83,6 +83,16 @@ export const DISPERSED_AREA_TYPE_KEYS: ReadonlySet<string> = new Set(
   AREA_TYPES.filter((a) => a.urbanClassification === "dispersed").map((a) => a.key),
 )
 
+/**
+ * Main and secondary urban areas. The roads phase uses exactly these two
+ * settlement types as the boundary between urban and outside-urban roads:
+ * urban road types are allowed inside them, dispersed road types outside.
+ */
+export const MAIN_SECONDARY_URBAN_AREA_TYPE_KEYS: ReadonlySet<string> = new Set([
+  "central_urban",
+  "secondary_urban",
+])
+
 // ── District types ────────────────────────────────────────────────────
 
 export const DISTRICT_TYPES: DistrictType[] = [

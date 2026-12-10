@@ -237,4 +237,33 @@ describe("openModalForFeature", () => {
     expect(mockPrepareModalExtras).toHaveBeenCalled()
     expect(result).toEqual({ type: "areas", label: "A1" })
   })
+
+  it("passes roadInUrbanArea=true for a road drawn inside a main urban area", async () => {
+    useLayerStore().addFeature("areas", urbanAreaEntry("area-1", 0, 0))
+    mockOpenModal.mockResolvedValue(null)
+
+    await mod.openModalForFeature(PHASES[3], "feat_1", {
+      type: "LineString",
+      coordinates: [
+        [-0.5, 0],
+        [0.5, 0],
+      ],
+    })
+
+    expect(mockOpenModal).toHaveBeenCalledWith(3, "feat_1", { roadInUrbanArea: true })
+  })
+
+  it("passes roadInUrbanArea=false for a road drawn outside urban areas", async () => {
+    mockOpenModal.mockResolvedValue(null)
+
+    await mod.openModalForFeature(PHASES[3], "feat_1", {
+      type: "LineString",
+      coordinates: [
+        [5, 5],
+        [6, 5],
+      ],
+    })
+
+    expect(mockOpenModal).toHaveBeenCalledWith(3, "feat_1", { roadInUrbanArea: false })
+  })
 })

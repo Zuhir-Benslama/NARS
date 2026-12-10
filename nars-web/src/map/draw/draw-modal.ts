@@ -10,6 +10,7 @@ import type { LayerState } from "../../stores/layerStore"
 import { showToast } from "../../lib/toast"
 import { getRoadSide } from "../../lib/validation"
 import { roundaboutsPointFromGeometry, plainRoundaboutsPlacementError } from "../../lib/roundabouts"
+import { pointInMainSecondaryUrbanArea } from "../../lib/roads"
 import { t } from "../../i18n"
 import type { ModalResult } from "../../types"
 import { prepareModalExtras } from "../features/feature-modal"
@@ -41,9 +42,17 @@ export async function openModalForFeature(
     : null
   const plainRoundaboutsUnavailable = placementError === "urban_area_has_plain_roundabouts"
 
+  let roadInUrbanArea = true
+  if (phase.key === "roads" && geometry.type === "LineString") {
+    const [lng, lat] = geometry.coordinates[0] ?? []
+    roadInUrbanArea = pointInMainSecondaryUrbanArea({ lat, lng }, state.areas ?? [])
+  }
+
   const extras = isRoundabouts
     ? { ...(radius ? { radius } : {}), plainRoundaboutsUnavailable }
-    : undefined
+    : phase.key === "roads"
+      ? { roadInUrbanArea }
+      : undefined
 
   // Open modal first (initializes state via openCreate), then populate extras
   // so prepareModalExtras' values are not wiped by createDefaultModalState.

@@ -31,6 +31,7 @@ import {
   plainRoundaboutsPlacementError,
 } from "../../lib/roundabouts"
 import { geometryWithinMunicipalLimit, pointInDispersedArea } from "../rendering/geometry"
+import { pointInMainSecondaryUrbanArea } from "../../lib/roads"
 import { DISTRICT_TYPES, ROAD_TYPES } from "../../phases"
 import { saveToDatabase } from "../features/feature-persistence"
 import { openModalForFeature } from "./draw-modal"
@@ -189,14 +190,23 @@ function checkRoadPlacement(geometry: GeoJSON.Geometry, modalResult: ModalResult
   if (getDrawingPhase()?.key !== "roads") return true
   const roadTypeKey = modalResult.type === "roads" ? modalResult.roadTypeKey : undefined
   const roadType = ROAD_TYPES.find((r) => r.key === roadTypeKey)
-  if (!roadType || roadType.category !== "dispersed") return true
-  if (geometry.type !== "LineString") return true
-  // Dispersed-settlement road types must be placed in dispersed settlements.
+  if (!roadType || geometry.type !== "LineString") return true
+  const isDispersed = roadType.category === "dispersed"
+  const areas = useLayerStore().$state.areas ?? []
+  // Urban road types are only allowed inside a main/secondary urban area;
+  // dispersed road types only outside one. Every vertex must agree so a road
+  // cannot straddle the boundary with the wrong type.
   for (const c of geometry.coordinates ?? []) {
     const lng = c[0]
     const lat = c[1]
-    if (typeof lat === "number" && typeof lng === "number" && !pointInDispersedArea(lat, lng)) {
-      showToast(t("alert_road_type_in_dispersed_only"), "error")
+    if (typeof lat !== "number" || typeof lng !== "number") continue
+    const inUrbanArea = pointInMainSecondaryUrbanArea({ lat, lng }, areas)
+    if (isDispersed && inUrbanArea) {
+      showToast(t("alert_road_type_outside_urban_area_only"), "error")
+      return false
+    }
+    if (!isDispersed && !inUrbanArea) {
+      showToast(t("alert_road_type_in_urban_area_only"), "error")
       return false
     }
   }

@@ -81,6 +81,7 @@ const roundaboutsPhase = (await import("../../phases")).PHASES.find(
 const houseEntrancesPhase = (await import("../../phases")).PHASES.find(
   (phase) => phase.key === "houseEntrances",
 )!
+const roadsPhase = (await import("../../phases")).PHASES.find((phase) => phase.key === "roads")!
 
 function polygonGeometry(): GeoJSON.Polygon {
   return {
@@ -100,7 +101,12 @@ function roundaboutsPoint(lng: number, lat: number): GeoJSON.Point & { radius: n
   return { type: "Point", coordinates: [lng, lat], radius: 100 }
 }
 
-function urbanArea(dbId: string, lat: number, lng: number): LayerEntry {
+function urbanArea(
+  dbId: string,
+  lat: number,
+  lng: number,
+  areaTypeKey = "central_urban",
+): LayerEntry {
   return {
     id: dbId,
     dbId,
@@ -108,7 +114,7 @@ function urbanArea(dbId: string, lat: number, lng: number): LayerEntry {
     data: {
       type: "areas",
       label: dbId,
-      areaTypeKey: "central_urban",
+      areaTypeKey,
       coordinates: [
         { lat: lat - 1, lng: lng - 1 },
         { lat: lat - 1, lng: lng + 1 },
@@ -148,6 +154,26 @@ function roundaboutsModalResult(roundaboutsTypeKey = "city_center") {
     radius: 100,
     roundaboutsTypeKey,
     numberingOutsideBandM: 100,
+  }
+}
+
+function roadModalResult(roadTypeKey: string) {
+  return {
+    type: "roads" as const,
+    label: "Road",
+    decisionNumber: "",
+    decisionDate: "",
+    roadTypeKey,
+  }
+}
+
+function roadLine(lng1: number, lat1: number, lng2: number, lat2: number): GeoJSON.LineString {
+  return {
+    type: "LineString",
+    coordinates: [
+      [lng1, lat1],
+      [lng2, lat2],
+    ],
   }
 }
 
@@ -262,37 +288,105 @@ describe("completeDrawingWithGeometry", () => {
   })
 
   it("saves a road LineString and updates the layer store", async () => {
-    const roadsPhase = (await import("../../phases")).PHASES[3]
     setDrawingPhase(roadsPhase)
+    const { useLayerStore } = await import("../../stores/layerStore")
+    useLayerStore().addFeature("areas", urbanArea("area-1", 2.5, 2))
 
-    mockOpenModal.mockResolvedValue({
-      label: "Main Road",
-      decisionNumber: "",
-      decisionDate: "",
-      roadTypeKey: "main_road",
-    })
+    mockOpenModal.mockResolvedValue(roadModalResult("street"))
 
     mockSaveToDatabase.mockResolvedValue({ ok: true, data: { id: "road-1" } })
 
     const lineGeometry: GeoJSON.LineString = {
       type: "LineString",
       coordinates: [
-        [1, 2],
-        [3, 4],
+        [1.5, 2.5],
+        [2.5, 2.5],
       ],
     }
 
     await completeDrawingWithGeometry(lineGeometry, "polyline", {})
 
-    const { useLayerStore } = await import("../../stores/layerStore")
     const layerStore = useLayerStore()
 
     expect(layerStore.roads).toHaveLength(1)
     expect(layerStore.roads[0].dbId).toBe("road-1")
     expect(layerStore.roads[0].type).toBe("line")
-    expect(layerStore.roads[0].data.label).toBe("Main Road")
+    expect(layerStore.roads[0].data.label).toBe("Road")
 
     expect(mockUpdateEndpoints).toHaveBeenCalled()
+  })
+
+  it("rejects an urban road drawn outside a main/secondary urban area", async () => {
+    setDrawingPhase(roadsPhase)
+    mockOpenModal.mockResolvedValue(roadModalResult("street"))
+    mockSaveToDatabase.mockResolvedValue({ ok: true, data: { id: "road-1" } })
+
+    await completeDrawingWithGeometry(roadLine(5, 5, 6, 5), "polyline", {})
+
+    expect(mockToast).toHaveBeenCalledWith("alert_road_type_in_urban_area_only", "error")
+    expect(mockSaveToDatabase).not.toHaveBeenCalled()
+  })
+
+  it("allows an urban road inside a main urban area", async () => {
+    setDrawingPhase(roadsPhase)
+    const { useLayerStore } = await import("../../stores/layerStore")
+    useLayerStore().addFeature("areas", urbanArea("area-1", 0, 0))
+    mockOpenModal.mockResolvedValue(roadModalResult("street"))
+    mockSaveToDatabase.mockResolvedValue({ ok: true, data: { id: "road-1" } })
+
+    await completeDrawingWithGeometry(roadLine(-0.5, 0, 0.5, 0), "polyline", {})
+
+    expect(mockSaveToDatabase).toHaveBeenCalledTimes(1)
+  })
+
+  it("allows an urban road inside a secondary urban area", async () => {
+    setDrawingPhase(roadsPhase)
+    const { useLayerStore } = await import("../../stores/layerStore")
+    useLayerStore().addFeature("areas", urbanArea("area-1", 0, 0, "secondary_urban"))
+    mockOpenModal.mockResolvedValue(roadModalResult("avenue"))
+    mockSaveToDatabase.mockResolvedValue({ ok: true, data: { id: "road-1" } })
+
+    await completeDrawingWithGeometry(roadLine(-0.5, 0, 0.5, 0), "polyline", {})
+
+    expect(mockSaveToDatabase).toHaveBeenCalledTimes(1)
+  })
+
+  it("rejects a dispersed road drawn inside a main urban area", async () => {
+    setDrawingPhase(roadsPhase)
+    const { useLayerStore } = await import("../../stores/layerStore")
+    useLayerStore().addFeature("areas", urbanArea("area-1", 0, 0))
+    mockOpenModal.mockResolvedValue(roadModalResult("national_road"))
+    mockSaveToDatabase.mockResolvedValue({ ok: true, data: { id: "road-1" } })
+
+    await completeDrawingWithGeometry(roadLine(-0.5, 0, 0.5, 0), "polyline", {})
+
+    expect(mockToast).toHaveBeenCalledWith("alert_road_type_outside_urban_area_only", "error")
+    expect(mockSaveToDatabase).not.toHaveBeenCalled()
+  })
+
+  it("allows a dispersed road outside main/secondary urban areas", async () => {
+    setDrawingPhase(roadsPhase)
+    const { useLayerStore } = await import("../../stores/layerStore")
+    useLayerStore().addFeature("areas", urbanArea("area-1", 0, 0))
+    mockOpenModal.mockResolvedValue(roadModalResult("communal_road"))
+    mockSaveToDatabase.mockResolvedValue({ ok: true, data: { id: "road-1" } })
+
+    await completeDrawingWithGeometry(roadLine(5, 5, 6, 5), "polyline", {})
+
+    expect(mockSaveToDatabase).toHaveBeenCalledTimes(1)
+  })
+
+  it("rejects an urban road touching the boundary even when it starts inside", async () => {
+    setDrawingPhase(roadsPhase)
+    const { useLayerStore } = await import("../../stores/layerStore")
+    useLayerStore().addFeature("areas", urbanArea("area-1", 0, 0))
+    mockOpenModal.mockResolvedValue(roadModalResult("street"))
+    mockSaveToDatabase.mockResolvedValue({ ok: true, data: { id: "road-1" } })
+
+    await completeDrawingWithGeometry(roadLine(0, 0, 5, 0), "polyline", {})
+
+    expect(mockToast).toHaveBeenCalledWith("alert_road_type_in_urban_area_only", "error")
+    expect(mockSaveToDatabase).not.toHaveBeenCalled()
   })
 
   it("rejects a second plain city center in the same urban area", async () => {

@@ -14,6 +14,8 @@ export interface ModalState {
   mainUrbanExists: boolean
   districtTypeKey: string
   roadTypeKey: string
+  /** True when the drawn/edited road lies inside a main or secondary urban area. */
+  roadInUrbanArea: boolean
   spaceTypeKey: string
   sectorKey: string
   buildingTypeKey: string

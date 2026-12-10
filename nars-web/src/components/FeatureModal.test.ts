@@ -19,6 +19,7 @@ const createMockModalStore = () => ({
   mainUrbanExists: false,
   districtTypeKey: "district",
   roadTypeKey: "street",
+  roadInUrbanArea: true,
   spaceTypeKey: "garden",
   sectorKey: "banking_postal",
   buildingTypeKey: "bank",
@@ -126,8 +127,10 @@ vi.mock("../phases", () => ({
     { key: "roundabout", label: "Roundabout" },
   ],
   ROAD_TYPES: [
-    { key: "street", label: "Street" },
-    { key: "avenue", label: "Avenue" },
+    { key: "street", label: "Street", category: "secondary" },
+    { key: "avenue", label: "Avenue", category: "primary" },
+    { key: "national_road", label: "National Road", category: "dispersed" },
+    { key: "communal_road", label: "Communal Road", category: "dispersed" },
   ],
   PUBLIC_SPACE_TYPES: [
     { key: "garden", label: "Garden" },
@@ -267,6 +270,38 @@ describe("FeatureModal", () => {
     const selects = wrapper.findAll("select")
     const roadTypeSelect = selects.find((s) => s.find('option[value="street"]').exists())
     expect(roadTypeSelect).toBeDefined()
+  })
+
+  it("shows only urban road types when the road is inside an urban area", async () => {
+    mockModalStore.visible = true
+    mockModalStore.phaseIndex = 2 // roads
+    mockModalStore.roadInUrbanArea = true
+    mockModalStore.roadTypeKey = "street"
+
+    const wrapper = mount(FeatureModal)
+    await nextTick()
+
+    const roadSelect = wrapper
+      .findAll("select")
+      .find((s) => s.find('option[value="street"]').exists())!
+    const values = roadSelect.findAll("option").map((o) => o.attributes("value"))
+    expect(values).toEqual(["street", "avenue"])
+  })
+
+  it("shows only dispersed road types when the road is outside urban areas", async () => {
+    mockModalStore.visible = true
+    mockModalStore.phaseIndex = 2 // roads
+    mockModalStore.roadInUrbanArea = false
+    mockModalStore.roadTypeKey = "communal_road"
+
+    const wrapper = mount(FeatureModal)
+    await nextTick()
+
+    const roadSelect = wrapper
+      .findAll("select")
+      .find((s) => s.find('option[value="communal_road"]').exists())!
+    const values = roadSelect.findAll("option").map((o) => o.attributes("value"))
+    expect(values).toEqual(["national_road", "communal_road"])
   })
 
   it("shows sector and building selectors for publicBuildings phase", async () => {

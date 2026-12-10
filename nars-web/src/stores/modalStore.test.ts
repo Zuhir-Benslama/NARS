@@ -46,6 +46,70 @@ describe("modalStore", () => {
       expect(store.roundaboutsTypeKey).toBe("roundabout")
     })
 
+    it("openCreate defaults to an urban road type inside an urban area", () => {
+      const store = useModalStore()
+      store.openCreate(3, { roadInUrbanArea: true })
+      expect(store.roadInUrbanArea).toBe(true)
+      expect(store.roadTypeKey).toBe("street")
+    })
+
+    it("openCreate defaults to a dispersed road type outside urban areas", () => {
+      const store = useModalStore()
+      store.openCreate(3, { roadInUrbanArea: false })
+      expect(store.roadInUrbanArea).toBe(false)
+      expect(store.roadTypeKey).toBe("communal_road")
+    })
+
+    it("openEdit classifies an existing road inside a main urban area", () => {
+      const layerStore = useLayerStore()
+      layerStore.addFeature("areas", {
+        id: "area-1",
+        dbId: "area-1",
+        type: "polygon",
+        data: {
+          type: "areas",
+          label: "Main",
+          areaTypeKey: "central_urban",
+          coordinates: [
+            { lat: -1, lng: -1 },
+            { lat: -1, lng: 1 },
+            { lat: 1, lng: 1 },
+            { lat: 1, lng: -1 },
+          ],
+        },
+      } as any)
+
+      const store = useModalStore()
+      store.openEdit(3, "road-1", {
+        type: "roads",
+        label: "Rue",
+        coordinates: [
+          { lat: 0, lng: 0 },
+          { lat: 0, lng: 0.5 },
+        ],
+        roadTypeKey: "street",
+      } as any)
+
+      expect(store.roadInUrbanArea).toBe(true)
+      expect(store.roadTypeKey).toBe("street")
+    })
+
+    it("openEdit classifies an existing road outside urban areas", () => {
+      const store = useModalStore()
+      store.openEdit(3, "road-2", {
+        type: "roads",
+        label: "Route",
+        coordinates: [
+          { lat: 5, lng: 5 },
+          { lat: 6, lng: 5 },
+        ],
+        roadTypeKey: "national_road",
+      } as any)
+
+      expect(store.roadInUrbanArea).toBe(false)
+      expect(store.roadTypeKey).toBe("national_road")
+    })
+
     it("openEdit sets edit mode with existing data", () => {
       const store = useModalStore()
       store.openEdit(0, "db-123", {

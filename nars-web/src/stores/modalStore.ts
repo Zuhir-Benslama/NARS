@@ -22,6 +22,7 @@ function createDefaultModalState(): ModalState {
     mainUrbanExists: false,
     districtTypeKey: "district",
     roadTypeKey: "street",
+    roadInUrbanArea: true,
     spaceTypeKey: "garden",
     sectorKey: "banking_postal",
     buildingTypeKey: "bank",
@@ -47,9 +48,14 @@ export const useModalStore = defineStore("modal", {
     /** Open the modal for creating a new feature in the given phase. */
     openCreate(
       phaseIndex: number,
-      extras?: { radius?: number; plainRoundaboutsUnavailable?: boolean },
+      extras?: {
+        radius?: number
+        plainRoundaboutsUnavailable?: boolean
+        roadInUrbanArea?: boolean
+      },
     ) {
       const plainRoundaboutsUnavailable = extras?.plainRoundaboutsUnavailable ?? false
+      const roadInUrbanArea = extras?.roadInUrbanArea ?? true
       this.$patch({
         ...createDefaultModalState(),
         visible: true,
@@ -58,12 +64,18 @@ export const useModalStore = defineStore("modal", {
         editDbId: null,
         radius: extras?.radius ?? null,
         plainRoundaboutsUnavailable,
+        roadInUrbanArea,
+        roadTypeKey: roadInUrbanArea ? "street" : "communal_road",
         ...(plainRoundaboutsUnavailable ? { roundaboutsTypeKey: "roundabout" } : {}),
       })
     },
 
     /** Open the modal for editing an existing feature. */
     openEdit(phaseIndex: number, dbId: string, existing: FeatureData) {
+      const roadInUrbanArea =
+        PHASES[phaseIndex]?.key === "roads"
+          ? firstRoadPointInUrbanArea(existing.coordinates, useLayerStore().$state.areas ?? [])
+          : true
       this.$patch({
         ...createDefaultModalState(),
         visible: true,
@@ -78,7 +90,8 @@ export const useModalStore = defineStore("modal", {
         decisionDate: existing.decisionDate ?? "",
         areaTypeKey: existing.areaTypeKey ?? "central_urban",
         districtTypeKey: existing.districtTypeKey ?? "district",
-        roadTypeKey: existing.roadTypeKey ?? "street",
+        roadTypeKey: existing.roadTypeKey ?? (roadInUrbanArea ? "street" : "communal_road"),
+        roadInUrbanArea,
         spaceTypeKey: existing.spaceTypeKey ?? "garden",
         sectorKey: existing.sectorKey ?? "banking_postal",
         buildingTypeKey: existing.buildingTypeKey ?? "bank",
@@ -161,12 +174,17 @@ export function resetModalStore(): void {
 import { PHASES } from "../phases"
 import { t } from "../i18n"
 import { plainRoundaboutsPlacementError, roundaboutsSubtype } from "../lib/roundabouts"
+import { firstRoadPointInUrbanArea } from "../lib/roads"
 import { useLayerStore } from "./layerStore"
 
 export function openModal(
   phaseIndex: number,
   featureId: string,
-  extras?: { radius?: number; plainRoundaboutsUnavailable?: boolean },
+  extras?: {
+    radius?: number
+    plainRoundaboutsUnavailable?: boolean
+    roadInUrbanArea?: boolean
+  },
 ): Promise<ModalResult | null> {
   const modalStore = useModalStore()
   modalStore.openCreate(phaseIndex, extras)
