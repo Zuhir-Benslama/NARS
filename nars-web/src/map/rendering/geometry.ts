@@ -30,8 +30,11 @@ export function resetGeometryState(): void {
 
 function pointInRing(lat: number, lng: number, ring: number[][]): boolean {
   let inside = false
-  const x = lat,
-    y = lng
+  // GeoJSON LinearRings store coordinates as [lng, lat]. The point and the ring
+  // vertices must use the same axis order, otherwise the even-odd test runs
+  // against a transposed polygon and reports interior points as outside.
+  const x = lng,
+    y = lat
   for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
     const xi = ring[i][0],
       yi = ring[i][1]

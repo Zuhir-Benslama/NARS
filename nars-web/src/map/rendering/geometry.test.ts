@@ -31,39 +31,29 @@ describe("geometry", () => {
       clearDispersedAreas()
     })
 
+    // GeoJSON rings are [lng, lat]. The rectangle below is asymmetric on
+    // purpose: an axis swap would make the (lat 2, lng 5) point fall outside.
+    const rectangle = [
+      [
+        [0, 0],
+        [10, 0],
+        [10, 4],
+        [0, 4],
+        [0, 0],
+      ],
+    ]
+
     it("parses a Polygon GeoJSON string", () => {
-      const geojson = JSON.stringify({
-        type: "Polygon",
-        coordinates: [
-          [
-            [0, 0],
-            [10, 0],
-            [5, 10],
-            [0, 0],
-          ],
-        ],
-      })
-      addDispersedArea(geojson)
-      expect(pointInDispersedArea(5, 2)).toBe(true)
+      addDispersedArea(JSON.stringify({ type: "Polygon", coordinates: rectangle }))
+      expect(pointInDispersedArea(2, 5)).toBe(true)
+      expect(pointInDispersedArea(5, 2)).toBe(false)
       expect(pointInDispersedArea(20, 20)).toBe(false)
     })
 
     it("parses a MultiPolygon GeoJSON string", () => {
-      const geojson = JSON.stringify({
-        type: "MultiPolygon",
-        coordinates: [
-          [
-            [
-              [0, 0],
-              [10, 0],
-              [5, 10],
-              [0, 0],
-            ],
-          ],
-        ],
-      })
-      addDispersedArea(geojson)
-      expect(pointInDispersedArea(5, 2)).toBe(true)
+      addDispersedArea(JSON.stringify({ type: "MultiPolygon", coordinates: [rectangle] }))
+      expect(pointInDispersedArea(2, 5)).toBe(true)
+      expect(pointInDispersedArea(5, 2)).toBe(false)
     })
 
     it("rejects points inside holes", () => {
@@ -73,20 +63,22 @@ describe("geometry", () => {
           [
             [0, 0],
             [20, 0],
-            [10, 20],
+            [20, 10],
+            [0, 10],
             [0, 0],
           ],
           [
-            [5, 5],
-            [15, 5],
-            [10, 15],
-            [5, 5],
+            [5, 3],
+            [15, 3],
+            [15, 7],
+            [5, 7],
+            [5, 3],
           ],
         ],
       })
       addDispersedArea(geojson)
-      expect(pointInDispersedArea(10, 1)).toBe(true)
-      expect(pointInDispersedArea(10, 10)).toBe(false)
+      expect(pointInDispersedArea(2, 2)).toBe(true) // inside outer, outside hole
+      expect(pointInDispersedArea(5, 10)).toBe(false) // inside the hole
     })
 
     it("handles empty/null geometry string", () => {
@@ -107,16 +99,9 @@ describe("geometry", () => {
     it("accepts GeoJSON.Geometry object directly", () => {
       addDispersedArea({
         type: "Polygon",
-        coordinates: [
-          [
-            [0, 0],
-            [10, 0],
-            [5, 10],
-            [0, 0],
-          ],
-        ],
+        coordinates: rectangle,
       })
-      expect(pointInDispersedArea(5, 2)).toBe(true)
+      expect(pointInDispersedArea(2, 5)).toBe(true)
     })
 
     it("accumulates across multiple features until cleared", () => {
@@ -130,7 +115,8 @@ describe("geometry", () => {
           [
             [0, 0],
             [10, 0],
-            [5, 10],
+            [10, 4],
+            [0, 4],
             [0, 0],
           ],
         ],
@@ -141,20 +127,21 @@ describe("geometry", () => {
           [
             [20, 20],
             [30, 20],
-            [25, 30],
+            [30, 24],
+            [20, 24],
             [20, 20],
           ],
         ],
       }
       addDispersedArea(polyA)
       addDispersedArea(polyB)
-      expect(pointInDispersedArea(5, 2)).toBe(true) // inside A
-      expect(pointInDispersedArea(25, 22)).toBe(true) // inside B
+      expect(pointInDispersedArea(2, 5)).toBe(true) // inside A
+      expect(pointInDispersedArea(22, 25)).toBe(true) // inside B
       expect(pointInDispersedArea(15, 15)).toBe(false)
 
       clearDispersedAreas()
-      expect(pointInDispersedArea(5, 2)).toBe(false)
-      expect(pointInDispersedArea(25, 22)).toBe(false)
+      expect(pointInDispersedArea(2, 5)).toBe(false)
+      expect(pointInDispersedArea(22, 25)).toBe(false)
     })
   })
 
@@ -298,11 +285,11 @@ describe("geometry", () => {
         type: "Polygon",
         coordinates: [
           [
-            [36.6, 3.1],
-            [36.6, 3.2],
-            [36.8, 3.2],
-            [36.8, 3.1],
-            [36.6, 3.1],
+            [3.1, 36.6],
+            [3.2, 36.6],
+            [3.2, 36.8],
+            [3.1, 36.8],
+            [3.1, 36.6],
           ],
         ],
       }
@@ -321,11 +308,11 @@ describe("geometry", () => {
         type: "Polygon",
         coordinates: [
           [
-            [36.6, 3.1],
-            [36.6, 3.2],
-            [36.8, 3.2],
-            [36.8, 3.1],
-            [36.6, 3.1],
+            [3.1, 36.6],
+            [3.2, 36.6],
+            [3.2, 36.8],
+            [3.1, 36.8],
+            [3.1, 36.6],
           ],
         ],
       }
@@ -389,11 +376,11 @@ describe("geometry", () => {
         type: "Polygon",
         coordinates: [
           [
-            [36.6, 3.1],
-            [36.6, 3.2],
-            [36.8, 3.2],
-            [36.8, 3.1],
-            [36.6, 3.1],
+            [3.1, 36.6],
+            [3.2, 36.6],
+            [3.2, 36.8],
+            [3.1, 36.8],
+            [3.1, 36.6],
           ],
         ],
       }
@@ -418,7 +405,8 @@ describe("geometry", () => {
             [
               [0, 0],
               [10, 0],
-              [10, 10],
+              [10, 4],
+              [0, 4],
               [0, 0],
             ],
           ],
@@ -431,7 +419,8 @@ describe("geometry", () => {
       await displayCommuneBoundary(2)
 
       expect(mockMap.fitBounds).toHaveBeenCalledTimes(1)
-      expect(pointInMunicipalLimit(5, 5)).toBe(true)
+      expect(pointInMunicipalLimit(2, 5)).toBe(true)
+      expect(pointInMunicipalLimit(5, 2)).toBe(false)
     })
 
     it("does not fit bounds when the geometry has no coordinates", async () => {
@@ -470,8 +459,9 @@ describe("geometry", () => {
         coordinates: [
           [
             [0, 0],
-            [1, 0],
-            [1, 1],
+            [10, 0],
+            [10, 4],
+            [0, 4],
             [0, 0],
           ],
         ],
@@ -483,7 +473,8 @@ describe("geometry", () => {
       await displayCommuneBoundary(6)
 
       expect(mockMap.fitBounds).toHaveBeenCalledTimes(1)
-      expect(pointInMunicipalLimit(0.5, 0.5)).toBe(true)
+      expect(pointInMunicipalLimit(2, 5)).toBe(true)
+      expect(pointInMunicipalLimit(5, 2)).toBe(false)
     })
   })
 })
