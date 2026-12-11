@@ -168,6 +168,109 @@ public class FeaturesControllerTests
     }
 
     [Fact]
+    public async Task SaveFeature_UrbanRoadSharpTurn_Returns400()
+    {
+        var (db, factory) = CreateInMemoryDbPair("FeaturesTest");
+        await using (db)
+        {
+            var ctrl = CreateController(db, factory: factory);
+            // A U-turn at the middle vertex: 180°, above the default 135° cap.
+            var data = Json("""
+                {"coordinates":[{"lat":36.0,"lng":3.0},{"lat":36.0,"lng":3.1},{"lat":36.0,"lng":3.0}],"roadTypeKey":"street"}
+                """);
+            var body = new FeatureSaveRequest(FeatureTypes.Road, FeatureTypes.RoadLayers.Street, "road", data);
+
+            var result = await ctrl.SaveFeature(body);
+
+            var objResult = Assert.IsType<ObjectResult>(result);
+            Assert.Equal(400, objResult.StatusCode);
+            var problem = Assert.IsType<ProblemDetails>(objResult.Value);
+            Assert.Contains("turn", problem.Detail, StringComparison.OrdinalIgnoreCase);
+            Assert.Empty(db.Roads);
+        }
+    }
+
+    [Fact]
+    public async Task SaveFeature_UrbanRoadScreenTurnOver90AtLatitude36_Returns400()
+    {
+        var (db, factory) = CreateInMemoryDbPair("FeaturesTest");
+        await using (db)
+        {
+            // Default options allow 135°, but manual urban roads are hard-capped at
+            // 90°. This corner is 91° as rendered (Web-Mercator); in raw lon/lat
+            // degrees it is only ~80.6°, so degree-space measurement let it save.
+            var ctrl = CreateController(db, factory: factory);
+            var data = Json("""
+                {"coordinates":[
+                  {"lat":36.069422747222646,"lng":7.35019019970602},
+                  {"lat":36.081,"lng":7.375},
+                  {"lat":36.06074749636179,"lng":7.388888772553728}
+                ],"roadTypeKey":"street"}
+                """);
+            var body = new FeatureSaveRequest(FeatureTypes.Road, FeatureTypes.RoadLayers.Street, "road", data);
+
+            var result = await ctrl.SaveFeature(body);
+
+            var objResult = Assert.IsType<ObjectResult>(result);
+            Assert.Equal(400, objResult.StatusCode);
+            var problem = Assert.IsType<ProblemDetails>(objResult.Value);
+            Assert.Contains("turn", problem.Detail, StringComparison.OrdinalIgnoreCase);
+            Assert.Empty(db.Roads);
+        }
+    }
+
+    [Fact]
+    public async Task SaveFeature_UrbanRoadAccumulatedTurn_Returns400()
+    {
+        var (db, factory) = CreateInMemoryDbPair("FeaturesTest");
+        await using (db)
+        {
+            var ctrl = CreateController(db, factory: factory);
+            // Two 80° corners in opposite directions: each is under the default
+            // 135° cap and the start→end direction is unchanged, but the total
+            // turn is 160°.
+            var data = Json("""
+                {"coordinates":[
+                  {"lat":36.0,"lng":3.0},
+                  {"lat":36.0,"lng":3.1},
+                  {"lat":36.09848,"lng":3.11736},
+                  {"lat":36.09848,"lng":3.21736}
+                ],"roadTypeKey":"street"}
+                """);
+            var body = new FeatureSaveRequest(FeatureTypes.Road, FeatureTypes.RoadLayers.Street, "road", data);
+
+            var result = await ctrl.SaveFeature(body);
+
+            var objResult = Assert.IsType<ObjectResult>(result);
+            Assert.Equal(400, objResult.StatusCode);
+            var problem = Assert.IsType<ProblemDetails>(objResult.Value);
+            Assert.Contains("total", problem.Detail, StringComparison.OrdinalIgnoreCase);
+            Assert.Empty(db.Roads);
+        }
+    }
+
+    [Fact]
+    public async Task SaveFeature_DispersedRoadSharpTurn_Returns201()
+    {
+        var (db, factory) = CreateInMemoryDbPair("FeaturesTest");
+        await using (db)
+        {
+            var ctrl = CreateController(db, factory: factory);
+            // The same U-turn is allowed for a dispersed-settlement road type.
+            var data = Json("""
+                {"coordinates":[{"lat":36.0,"lng":3.0},{"lat":36.0,"lng":3.1},{"lat":36.0,"lng":3.0}],"roadTypeKey":"communal_road"}
+                """);
+            var body = new FeatureSaveRequest(FeatureTypes.Road, FeatureTypes.RoadLayers.CommunalRoad, "road", data);
+
+            var result = await ctrl.SaveFeature(body);
+
+            var created = Assert.IsType<ObjectResult>(result);
+            Assert.Equal(201, created.StatusCode);
+            Assert.Equal(1, await db.Roads.CountAsync());
+        }
+    }
+
+    [Fact]
     public async Task SaveFeature_NullIslandEntrance_Returns400()
     {
         var (db, factory) = CreateInMemoryDbPair("FeaturesTest");
@@ -460,6 +563,55 @@ public class FeaturesControllerTests
             Assert.IsType<OkObjectResult>(result);
             featureServiceMock.Verify(
                 s => s.RoadExistsAsync(roadId, UserId, It.IsAny<CancellationToken>()), Times.Once);
+            featureServiceMock.Verify(
+                s => s.UpdateFeatureAsync(It.IsAny<UpdateFeatureCommand>(), It.IsAny<CancellationToken>()), Times.Once);
+        }
+    }
+
+    [Fact]
+    public async Task UpdateFeature_UrbanRoadSharpTurn_Returns400()
+    {
+        var featureServiceMock = new Mock<IFeatureService>();
+        featureServiceMock.Setup(s => s.GetFeatureTypeAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(FeatureTypes.Road);
+        var (db, factory) = CreateInMemoryDbPair("FeaturesTest");
+        await using (db)
+        {
+            var ctrl = CreateController(db, featureService: featureServiceMock.Object, factory: factory);
+            var data = Json("""
+                {"coordinates":[{"lat":36.0,"lng":3.0},{"lat":36.0,"lng":3.1},{"lat":36.0,"lng":3.0}],"roadTypeKey":"street"}
+                """);
+            var body = new FeatureUpdateRequest(Label: "road", Data: data);
+
+            var result = await ctrl.UpdateFeature(Guid.NewGuid(), body);
+
+            var objResult = Assert.IsType<ObjectResult>(result);
+            Assert.Equal(400, objResult.StatusCode);
+            featureServiceMock.Verify(
+                s => s.UpdateFeatureAsync(It.IsAny<UpdateFeatureCommand>(), It.IsAny<CancellationToken>()), Times.Never);
+        }
+    }
+
+    [Fact]
+    public async Task UpdateFeature_DispersedRoadSharpTurn_ReachesService()
+    {
+        var featureServiceMock = new Mock<IFeatureService>();
+        featureServiceMock.Setup(s => s.GetFeatureTypeAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(FeatureTypes.Road);
+        featureServiceMock.Setup(s => s.UpdateFeatureAsync(It.IsAny<UpdateFeatureCommand>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(true);
+        var (db, factory) = CreateInMemoryDbPair("FeaturesTest");
+        await using (db)
+        {
+            var ctrl = CreateController(db, featureService: featureServiceMock.Object, factory: factory);
+            var data = Json("""
+                {"coordinates":[{"lat":36.0,"lng":3.0},{"lat":36.0,"lng":3.1},{"lat":36.0,"lng":3.0}],"roadTypeKey":"communal_road"}
+                """);
+            var body = new FeatureUpdateRequest(Label: "road", Data: data);
+
+            var result = await ctrl.UpdateFeature(Guid.NewGuid(), body);
+
+            Assert.IsType<OkObjectResult>(result);
             featureServiceMock.Verify(
                 s => s.UpdateFeatureAsync(It.IsAny<UpdateFeatureCommand>(), It.IsAny<CancellationToken>()), Times.Once);
         }

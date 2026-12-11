@@ -205,6 +205,19 @@ public class GeometryHelperTests
     }
 
     [Fact]
+    public void ComputeTurnAngle_ScreenTurnOver90AtLatitude36()
+    {
+        // A 91° turn as rendered (Web-Mercator). In raw lon/lat degrees this same
+        // corner measures only ~80.6°, which used to slip under the 90° cap.
+        var angle = GeometryHelper.ComputeTurnAngle(
+            36.069422747222646, 7.35019019970602,
+            36.081, 7.375,
+            36.06074749636179, 7.388888772553728);
+
+        Assert.InRange(angle, 90.5, 91.5);
+    }
+
+    [Fact]
     public void ComputeTurnAngle_DegenerateSegment_ReturnsZero()
     {
         // Zero-length first segment

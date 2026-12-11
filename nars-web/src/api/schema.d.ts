@@ -3119,6 +3119,7 @@ export interface components {
     }
     ValidateRoadRequest: {
       coordinates: components["schemas"]["CoordDto"][]
+      roadTypeKey?: null | string
     }
     SpecialNumberingRequest: {
       mode: string

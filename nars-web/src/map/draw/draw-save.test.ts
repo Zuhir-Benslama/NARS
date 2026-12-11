@@ -376,6 +376,201 @@ describe("completeDrawingWithGeometry", () => {
     expect(mockSaveToDatabase).toHaveBeenCalledTimes(1)
   })
 
+  it("rejects an urban road that turns 90 degrees or more", async () => {
+    setDrawingPhase(roadsPhase)
+    const { useLayerStore } = await import("../../stores/layerStore")
+    useLayerStore().addFeature("areas", urbanArea("area-1", 0, 0))
+    mockOpenModal.mockResolvedValue(roadModalResult("street"))
+    mockSaveToDatabase.mockResolvedValue({ ok: true, data: { id: "road-1" } })
+    const mockDelete = vi.fn()
+
+    const sharpLine: GeoJSON.LineString = {
+      type: "LineString",
+      coordinates: [
+        [0, 0],
+        [0.5, 0],
+        [0.5, 0.5],
+      ],
+    }
+
+    await completeDrawingWithGeometry(sharpLine, "polyline", { delete: mockDelete })
+
+    expect(mockToast).toHaveBeenCalledWith("map_road_turn_too_sharp", "error")
+    expect(mockSaveToDatabase).not.toHaveBeenCalled()
+    // The rejected drawing must be removed from the map, not left looking saved.
+    expect(mockDelete).toHaveBeenCalledTimes(1)
+  })
+
+  it("rejects an urban road whose gentle corners add up to 90 degrees or more", async () => {
+    setDrawingPhase(roadsPhase)
+    const { useLayerStore } = await import("../../stores/layerStore")
+    useLayerStore().addFeature("areas", urbanArea("area-1", 0, 0))
+    mockOpenModal.mockResolvedValue(roadModalResult("street"))
+    mockSaveToDatabase.mockResolvedValue({ ok: true, data: { id: "road-1" } })
+
+    // Two 60° corners in opposite directions: each corner is under 90° and the
+    // first→last direction is unchanged, but the road turns 120° in total.
+    const accumulated: GeoJSON.LineString = {
+      type: "LineString",
+      coordinates: [
+        [0, 0],
+        [0.3, 0],
+        [0.45, 0.259807],
+        [0.75, 0.259807],
+      ],
+    }
+
+    await completeDrawingWithGeometry(accumulated, "polyline", {})
+
+    expect(mockToast).toHaveBeenCalledWith("map_road_turn_too_sharp", "error")
+    expect(mockSaveToDatabase).not.toHaveBeenCalled()
+  })
+
+  it("allows a dispersed road to turn more than 90 degrees", async () => {
+    setDrawingPhase(roadsPhase)
+    mockOpenModal.mockResolvedValue(roadModalResult("communal_road"))
+    mockSaveToDatabase.mockResolvedValue({ ok: true, data: { id: "road-1" } })
+
+    // 135° turn between the two segments.
+    const sharpLine: GeoJSON.LineString = {
+      type: "LineString",
+      coordinates: [
+        [5, 5],
+        [6, 5],
+        [5, 4],
+      ],
+    }
+
+    await completeDrawingWithGeometry(sharpLine, "polyline", {})
+
+    expect(mockToast).not.toHaveBeenCalledWith("map_road_turn_too_sharp", "error")
+    expect(mockSaveToDatabase).toHaveBeenCalledTimes(1)
+  })
+
+  it("rejects an urban road drawn as a Polygon with a sharp turn", async () => {
+    setDrawingPhase(roadsPhase)
+    const { useLayerStore } = await import("../../stores/layerStore")
+    useLayerStore().addFeature("areas", urbanArea("area-1", 0, 0))
+    mockOpenModal.mockResolvedValue(roadModalResult("street"))
+    mockSaveToDatabase.mockResolvedValue({ ok: true, data: { id: "road-1" } })
+
+    // Geoman can hand back a closed ring for a road; the turn cap must still run
+    // (normalizeGeometry would collapse it to a LineString only at save time).
+    const polygonRoad: GeoJSON.Polygon = {
+      type: "Polygon",
+      coordinates: [
+        [
+          [0, 0],
+          [0.5, 0],
+          [0.5, 0.5],
+          [0, 0],
+        ],
+      ],
+    }
+
+    await completeDrawingWithGeometry(polygonRoad, "polyline", {})
+
+    expect(mockToast).toHaveBeenCalledWith("map_road_turn_too_sharp", "error")
+    expect(mockSaveToDatabase).not.toHaveBeenCalled()
+  })
+
+  it("rejects an urban road drawn as a MultiLineString with a sharp turn", async () => {
+    setDrawingPhase(roadsPhase)
+    const { useLayerStore } = await import("../../stores/layerStore")
+    useLayerStore().addFeature("areas", urbanArea("area-1", 0, 0))
+    mockOpenModal.mockResolvedValue(roadModalResult("street"))
+    mockSaveToDatabase.mockResolvedValue({ ok: true, data: { id: "road-1" } })
+
+    const multiRoad: GeoJSON.MultiLineString = {
+      type: "MultiLineString",
+      coordinates: [
+        [
+          [0, 0],
+          [0.5, 0],
+          [0.5, 0.5],
+        ],
+      ],
+    }
+
+    await completeDrawingWithGeometry(multiRoad, "polyline", {})
+
+    expect(mockToast).toHaveBeenCalledWith("map_road_turn_too_sharp", "error")
+    expect(mockSaveToDatabase).not.toHaveBeenCalled()
+  })
+
+  it("rejects an urban road that turns 91° on screen at latitude 36", async () => {
+    setDrawingPhase(roadsPhase)
+    const { useLayerStore } = await import("../../stores/layerStore")
+    useLayerStore().addFeature("areas", urbanArea("area-1", 36.07, 7.37))
+    mockOpenModal.mockResolvedValue(roadModalResult("street"))
+    mockSaveToDatabase.mockResolvedValue({ ok: true, data: { id: "road-1" } })
+
+    // Screen (Web-Mercator) turn is 91°, but only ~80.6° in raw lon/lat degrees:
+    // measuring in degrees used to let this exact shape save.
+    const screenSharp: GeoJSON.LineString = {
+      type: "LineString",
+      coordinates: [
+        [7.35019019970602, 36.069422747222646],
+        [7.375, 36.081],
+        [7.388888772553728, 36.06074749636179],
+      ],
+    }
+
+    await completeDrawingWithGeometry(screenSharp, "polyline", {})
+
+    expect(mockToast).toHaveBeenCalledWith("map_road_turn_too_sharp", "error")
+    expect(mockSaveToDatabase).not.toHaveBeenCalled()
+  })
+
+  it("still rejects a sharp urban turn when the drawing phase changes during the modal", async () => {
+    setDrawingPhase(roadsPhase)
+    const { useLayerStore } = await import("../../stores/layerStore")
+    useLayerStore().addFeature("areas", urbanArea("area-1", 0, 0))
+    // The phase global is cleared while the modal is open; the check must use the
+    // phase captured when the drawing completed, not re-read the global.
+    mockOpenModal.mockImplementation(async () => {
+      setDrawingPhase(null)
+      return roadModalResult("street")
+    })
+    mockSaveToDatabase.mockResolvedValue({ ok: true, data: { id: "road-1" } })
+
+    const sharpLine: GeoJSON.LineString = {
+      type: "LineString",
+      coordinates: [
+        [0, 0],
+        [0.5, 0],
+        [0.5, 0.5],
+      ],
+    }
+
+    await completeDrawingWithGeometry(sharpLine, "polyline", {})
+
+    expect(mockToast).toHaveBeenCalledWith("map_road_turn_too_sharp", "error")
+    expect(mockSaveToDatabase).not.toHaveBeenCalled()
+  })
+
+  it("removes the drawn feature when the API refuses the save for a sharp turn", async () => {
+    setDrawingPhase(roadsPhase)
+    const { useLayerStore } = await import("../../stores/layerStore")
+    useLayerStore().addFeature("areas", urbanArea("area-1", 0, 0))
+    mockOpenModal.mockResolvedValue(roadModalResult("street"))
+    // Straight geometry (passes the front-end check) refused by the API's cap —
+    // the stale-tab case where only the back-end catches the turn.
+    mockSaveToDatabase.mockResolvedValue({
+      ok: false,
+      error: "Road turn at point 2 is 91.0°, which exceeds the 90° maximum.",
+    })
+    const mockDelete = vi.fn()
+
+    await completeDrawingWithGeometry(roadLine(-0.5, 0, 0.5, 0), "polyline", {
+      delete: mockDelete,
+    })
+
+    expect(mockToast).toHaveBeenCalledWith("map_road_turn_too_sharp", "error")
+    expect(mockDelete).toHaveBeenCalledTimes(1)
+    expect(useLayerStore().roads).toHaveLength(0)
+  })
+
   it("rejects an urban road touching the boundary even when it starts inside", async () => {
     setDrawingPhase(roadsPhase)
     const { useLayerStore } = await import("../../stores/layerStore")

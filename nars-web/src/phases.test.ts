@@ -6,6 +6,7 @@ import {
   URBAN_AREA_TYPE_KEYS,
   getApiLayerToPhase,
   getVisiblePhaseKeys,
+  hidesDispersedSettlements,
 } from "./phases"
 
 describe("PHASES", () => {
@@ -101,6 +102,23 @@ describe("getVisiblePhaseKeys", () => {
 
   it("falls back to the current phase for unknown keys", () => {
     expect(getVisiblePhaseKeys("unknown")).toEqual(["unknown"])
+  })
+})
+
+describe("hidesDispersedSettlements", () => {
+  it("hides dispersed settlements in districts, roundabouts and roads", () => {
+    expect(["districts", "roundabouts", "roads"].every(hidesDispersedSettlements)).toBe(true)
+  })
+
+  it("keeps dispersed settlements visible in every other phase", () => {
+    const visiblePhases = PHASES.map((p) => p.key).filter((key) => !hidesDispersedSettlements(key))
+    expect(visiblePhases).toEqual([
+      "areas",
+      "publicBuildings",
+      "publicSpaces",
+      "houseEntrances",
+      "namingPanels",
+    ])
   })
 })
 

@@ -143,6 +143,23 @@ export function getVisiblePhaseKeys(currentPhaseKey: string): string[] {
   return PHASE_VISIBILITY[currentPhaseKey] ?? [currentPhaseKey]
 }
 
+// ─── DISPERSED SETTLEMENT VISIBILITY ──────────────────────────────────
+// Dispersed settlements (isolated dwelling, hamlet, village, large village,
+// small town) stay visible as context in most phases, but are hidden while
+// editing phases that only operate inside urban settlements (districts,
+// roundabouts, roads). They remain visible in the areas phase and in the
+// public buildings/spaces, house entrances and naming panels phases.
+export const DISPERSED_SETTLEMENT_HIDDEN_PHASES: ReadonlySet<string> = new Set([
+  "districts",
+  "roundabouts",
+  "roads",
+])
+
+/** True when dispersed settlements must be hidden while `phaseKey` is active. */
+export function hidesDispersedSettlements(phaseKey: string): boolean {
+  return DISPERSED_SETTLEMENT_HIDDEN_PHASES.has(phaseKey)
+}
+
 // ─── getApiLayerToPhase ───────────────────────────────────────────────
 // Auto-generated from feature-types.ts — no manual sync needed when
 // adding new sub-types. Maps every DB layer value to its phase key.

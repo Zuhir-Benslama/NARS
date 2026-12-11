@@ -25,6 +25,10 @@ public class FeaturesController(
 {
     private readonly int _maxFeatureDataSize = featureDefaults.Value.MaxFeatureDataSize;
     private double MaxRoadTurnAngleDegrees => validationOptions.Value.RoadTurnAngleDegrees;
+    // Manual urban roads are capped hard at 90° (the front-end UX rule); the
+    // configurable value is only an upper bound and can lower it further.
+    private double MaxManualUrbanRoadTurnDegrees =>
+        Math.Min(MaxRoadTurnAngleDegrees, GeometryHelper.MaxUrbanRoadTurnDegrees);
 
     // Mirrors FeatureSaveRequest's [MaxLength(500)] on Label, which is dropped
     // on the nullable FeatureUpdateRequest record param by the C# compiler.
@@ -59,7 +63,7 @@ public class FeaturesController(
             return Problem(detail: $"Feature data is too large (max {_maxFeatureDataSize / 1024} KB).", statusCode: 400);
         }
 
-        if (body.Type == FeatureTypes.Road && !TryValidateRoadTurnAngle(body.Data, out var turnError))
+        if (body.Type == FeatureTypes.Road && !TryValidateRoadTurnAngle(body.Data, body.Layer, out var turnError))
         {
             return Problem(detail: turnError!, statusCode: 400);
         }
@@ -305,7 +309,8 @@ public class FeaturesController(
                 return Problem(detail: $"Feature data is too large (max {_maxFeatureDataSize / 1024} KB).", statusCode: 400);
             }
 
-            if (featureType == FeatureTypes.Road && !TryValidateRoadTurnAngle(dataElement, out var turnError))
+            if (featureType == FeatureTypes.Road
+                && !TryValidateRoadTurnAngle(dataElement, TryGetRoadTypeKey(dataElement), out var turnError))
             {
                 return Problem(detail: turnError!, statusCode: 400);
             }
@@ -360,9 +365,19 @@ public class FeaturesController(
         return NoContent();
     }
 
-    private bool TryValidateRoadTurnAngle(JsonElement data, out string? error)
+    private bool TryValidateRoadTurnAngle(JsonElement data, string? roadTypeKey, out string? error)
     {
         error = null;
+
+        // Dispersed-settlement roads (high-speed motorway, national, wilaya and
+        // communal roads) link sparse settlements across the countryside, so
+        // their geometry legitimately turns more than 90°. Urban road types keep
+        // the configured cap.
+        if (roadTypeKey is not null && FeatureTypes.RoadLayers.DispersedSettlement.Contains(roadTypeKey))
+        {
+            return true;
+        }
+
         if (!data.TryGetProperty("coordinates", out var coordsEl) || coordsEl.ValueKind != JsonValueKind.Array)
         {
             return true;
@@ -384,6 +399,7 @@ public class FeaturesController(
             return true;
         }
 
+        var totalTurn = 0.0;
         for (var i = 0; i < coords.Count - 2; i++)
         {
             var angle = GeometryHelper.ComputeTurnAngle(
@@ -391,35 +407,53 @@ public class FeaturesController(
                 coords[i + 1].Lat, coords[i + 1].Lng,
                 coords[i + 2].Lat, coords[i + 2].Lng);
 
-            if (angle >= MaxRoadTurnAngleDegrees)
+            if (angle >= MaxManualUrbanRoadTurnDegrees)
             {
-                error = $"Road turn at point {i + 2} is {angle:F1}°, which exceeds the {MaxRoadTurnAngleDegrees}° maximum.";
+                error = $"Road turn at point {i + 2} is {angle:F1}°, which exceeds the {MaxManualUrbanRoadTurnDegrees}° maximum.";
                 return false;
             }
+
+            totalTurn += angle;
+        }
+
+        // Gentle corners can accumulate to a total turn of the maximum or more
+        // even when no single corner and the overall direction stay below it.
+        if (totalTurn >= MaxManualUrbanRoadTurnDegrees)
+        {
+            error = $"Road turns {totalTurn:F1}° in total, which exceeds the {MaxManualUrbanRoadTurnDegrees}° maximum.";
+            return false;
         }
 
         // Whole-road turn.
         if (coords.Count >= 3)
         {
-            var v1x = coords[1].Lng - coords[0].Lng;
-            var v1y = coords[1].Lat - coords[0].Lat;
-            var v2x = coords[coords.Count - 1].Lng - coords[coords.Count - 2].Lng;
-            var v2y = coords[coords.Count - 1].Lat - coords[coords.Count - 2].Lat;
-            var len1 = Math.Sqrt(v1x * v1x + v1y * v1y);
-            var len2 = Math.Sqrt(v2x * v2x + v2y * v2y);
-            if (len1 > 1e-10 && len2 > 1e-10)
+            var overall = GeometryHelper.ComputeOverallTurnAngle(
+                coords[0], coords[1], coords[coords.Count - 2], coords[coords.Count - 1]);
+            if (overall >= MaxManualUrbanRoadTurnDegrees)
             {
-                var dot = (v1x * v2x + v1y * v2y) / (len1 * len2);
-                var overall = Math.Acos(Math.Clamp(dot, -1.0, 1.0)) * (180.0 / Math.PI);
-                if (overall >= MaxRoadTurnAngleDegrees)
-                {
-                    error = $"Road turn is {overall:F1}°, which exceeds the {MaxRoadTurnAngleDegrees}° maximum.";
-                    return false;
-                }
+                error = $"Road turn is {overall:F1}°, which exceeds the {MaxManualUrbanRoadTurnDegrees}° maximum.";
+                return false;
             }
         }
 
         return true;
+    }
+
+    /// <summary>
+    /// Reads the road sub-type from a feature data payload. Updates do not carry
+    /// the DB layer, so the stored <c>roadTypeKey</c> is the only discriminator
+    /// available when re-validating edited geometry.
+    /// </summary>
+    private static string? TryGetRoadTypeKey(JsonElement data)
+    {
+        if (data.ValueKind == JsonValueKind.Object
+            && data.TryGetProperty("roadTypeKey", out var roadTypeEl)
+            && roadTypeEl.ValueKind == JsonValueKind.String)
+        {
+            return roadTypeEl.GetString();
+        }
+
+        return null;
     }
 
     private static Guid? TryExtractRoadId(FeatureSaveRequest body)

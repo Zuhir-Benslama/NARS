@@ -235,6 +235,80 @@ public class ValidationControllerTests
     }
 
     [Fact]
+    public async Task ValidateRoad_AccumulatedTurn_ReturnsInvalid()
+    {
+        var (db, factory) = CreateDb();
+        await using (db)
+        {
+            var ctrl = CreateController(db, factory, options: new ValidationOptions { RoadTurnAngleDegrees = SharpTurnAngleDegrees });
+
+            // Two 30° corners in opposite directions: each is under the 45° cap
+            // and the start→end direction is unchanged, but the total is 60°.
+            var body = new ValidateRoadRequest([
+                new CoordDto(36.0, 3.0),
+                new CoordDto(36.0, 3.1),
+                new CoordDto(36.05, 3.186603),
+                new CoordDto(36.05, 3.286603)
+            ]);
+            var result = await ctrl.ValidateRoad(body);
+
+            var ok = Assert.IsType<OkObjectResult>(result);
+            var resp = Assert.IsType<ValidateRoadResponse>(ok.Value);
+            Assert.False(resp.Valid);
+            Assert.NotNull(resp.Error);
+            Assert.Contains("total", resp.Error, StringComparison.OrdinalIgnoreCase);
+        }
+    }
+
+    [Fact]
+    public async Task ValidateRoad_DispersedRoadSharpTurn_ReturnsValid()
+    {
+        var (db, factory) = CreateDb();
+        await using (db)
+        {
+            var ctrl = CreateController(db, factory, options: new ValidationOptions { RoadTurnAngleDegrees = SharpTurnAngleDegrees });
+
+            var body = new ValidateRoadRequest([
+                new CoordDto(36.0, 3.0),
+                new CoordDto(36.0, 3.1),
+                new CoordDto(36.1, 3.1)
+            ], FeatureTypes.RoadLayers.CommunalRoad);
+            var result = await ctrl.ValidateRoad(body);
+
+            var ok = Assert.IsType<OkObjectResult>(result);
+            var resp = Assert.IsType<ValidateRoadResponse>(ok.Value);
+            Assert.True(resp.Valid);
+            Assert.Null(resp.Error);
+        }
+    }
+
+    [Fact]
+    public async Task ValidateRoad_UrbanScreenTurnOver90AtLatitude36_ReturnsInvalid()
+    {
+        var (db, factory) = CreateDb();
+        await using (db)
+        {
+            // Default options (135°) must not rescue a manual urban road: the hard
+            // cap is 90°, measured as rendered. This corner is 91° on screen but
+            // only ~80.6° in raw lon/lat degrees.
+            var ctrl = CreateController(db, factory);
+
+            var body = new ValidateRoadRequest([
+                new CoordDto(36.069422747222646, 7.35019019970602),
+                new CoordDto(36.081, 7.375),
+                new CoordDto(36.06074749636179, 7.388888772553728)
+            ], FeatureTypes.RoadLayers.Street);
+            var result = await ctrl.ValidateRoad(body);
+
+            var ok = Assert.IsType<OkObjectResult>(result);
+            var resp = Assert.IsType<ValidateRoadResponse>(ok.Value);
+            Assert.False(resp.Valid);
+            Assert.NotNull(resp.Error);
+            Assert.Contains("turn", resp.Error, StringComparison.OrdinalIgnoreCase);
+        }
+    }
+
+    [Fact]
     public async Task ValidateRoad_NotConnected_ReturnsInvalid()
     {
         var (db, factory) = CreateDb();

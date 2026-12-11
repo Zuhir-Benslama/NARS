@@ -2,7 +2,7 @@
 // Handles saving a completed drawing to the database, updating the feature store,
 // and resetting the draw mode for the next feature.
 
-import { PHASES } from "../../phases"
+import { AREA_TYPES, PHASES } from "../../phases"
 import { useLayerStore } from "../../stores/layerStore"
 import type { FeatureDataByType, ModalResult } from "../../types"
 import { getCtx } from "../core/state"
@@ -32,6 +32,7 @@ import {
 } from "../../lib/roundabouts"
 import { geometryWithinMunicipalLimit, pointInDispersedArea } from "../rendering/geometry"
 import { pointInMainSecondaryUrbanArea } from "../../lib/roads"
+import { roadLineCoordinates, roadTurnViolation } from "../../lib/road-turn"
 import { DISTRICT_TYPES, ROAD_TYPES } from "../../phases"
 import { saveToDatabase } from "../features/feature-persistence"
 import { openModalForFeature } from "./draw-modal"
@@ -142,8 +143,12 @@ export function getFeatureStyle(
 
 // ─── ROUNDABOUTS CHECK ────────────────────────────────────────────
 
-function checkRoundaboutsPlacement(geometry: GeoJSON.Geometry, isRoundabout: boolean): boolean {
-  if (getDrawingPhase()?.key !== "roundabouts") return true
+function checkRoundaboutsPlacement(
+  geometry: GeoJSON.Geometry,
+  drawingPhase: (typeof PHASES)[number],
+  isRoundabout: boolean,
+): boolean {
+  if (drawingPhase.key !== "roundabouts") return true
   // Roundabouts share the roundabouts layer with the plain city-center subtype but are not capped.
   if (isRoundabout) return true
 
@@ -167,8 +172,12 @@ function checkRoundaboutsPlacement(geometry: GeoJSON.Geometry, isRoundabout: boo
   return true
 }
 
-function checkDistrictPlacement(geometry: GeoJSON.Geometry, modalResult: ModalResult): boolean {
-  if (getDrawingPhase()?.key !== "districts") return true
+function checkDistrictPlacement(
+  geometry: GeoJSON.Geometry,
+  drawingPhase: (typeof PHASES)[number],
+  modalResult: ModalResult,
+): boolean {
+  if (drawingPhase.key !== "districts") return true
   const districtTypeKey = modalResult.type === "districts" ? modalResult.districtTypeKey : undefined
   const districtType = DISTRICT_TYPES.find((d) => d.key === districtTypeKey)
   if (!districtType || districtType.allowInDispersed) return true
@@ -186,19 +195,21 @@ function checkDistrictPlacement(geometry: GeoJSON.Geometry, modalResult: ModalRe
   return true
 }
 
-function checkRoadPlacement(geometry: GeoJSON.Geometry, modalResult: ModalResult): boolean {
-  if (getDrawingPhase()?.key !== "roads") return true
+function checkRoadPlacement(
+  geometry: GeoJSON.Geometry,
+  drawingPhase: (typeof PHASES)[number],
+  modalResult: ModalResult,
+): boolean {
+  if (drawingPhase.key !== "roads") return true
   const roadTypeKey = modalResult.type === "roads" ? modalResult.roadTypeKey : undefined
   const roadType = ROAD_TYPES.find((r) => r.key === roadTypeKey)
-  if (!roadType || geometry.type !== "LineString") return true
+  if (!roadType) return true
   const isDispersed = roadType.category === "dispersed"
   const areas = useLayerStore().$state.areas ?? []
   // Urban road types are only allowed inside a main/secondary urban area;
   // dispersed road types only outside one. Every vertex must agree so a road
   // cannot straddle the boundary with the wrong type.
-  for (const c of geometry.coordinates ?? []) {
-    const lng = c[0]
-    const lat = c[1]
+  for (const { lat, lng } of roadLineCoordinates(geometry)) {
     if (typeof lat !== "number" || typeof lng !== "number") continue
     const inUrbanArea = pointInMainSecondaryUrbanArea({ lat, lng }, areas)
     if (isDispersed && inUrbanArea) {
@@ -209,6 +220,32 @@ function checkRoadPlacement(geometry: GeoJSON.Geometry, modalResult: ModalResult
       showToast(t("alert_road_type_in_urban_area_only"), "error")
       return false
     }
+  }
+  return true
+}
+
+/**
+ * Urban road types must not turn 90° or more. Dispersed-settlement road types
+ * (motorway/national/wilaya/communal) link sparse settlements across the
+ * countryside, so they are allowed to turn freely — including over 90°.
+ *
+ * Runs after the type modal because the limit depends on the selected road
+ * type; the geometry alone cannot tell urban from dispersed.
+ */
+function checkRoadTurnAngle(
+  geometry: GeoJSON.Geometry,
+  drawingPhase: (typeof PHASES)[number],
+  modalResult: ModalResult,
+): boolean {
+  if (drawingPhase.key !== "roads") return true
+  const roadTypeKey = modalResult.type === "roads" ? modalResult.roadTypeKey : undefined
+  // Accept any linear geometry (LineString, Polygon, MultiLineString, …): the
+  // turn cap must run before `normalizeGeometry` collapses a non-LineString road
+  // into a LineString, otherwise such a draw would skip the check entirely.
+  const coords = roadLineCoordinates(geometry)
+  if (roadTurnViolation(coords, roadTypeKey)) {
+    showToast(t("map_road_turn_too_sharp"), "error")
+    return false
   }
   return true
 }
@@ -275,6 +312,15 @@ async function updateStoresAfterSave(
   narsDrawType: string,
 ): Promise<void> {
   const featuresStore = useFeaturesStore()
+  const areaTypeKey =
+    drawingPhase.key === "areas" ? (featureData as { areaTypeKey?: string }).areaTypeKey : undefined
+  const areaProperties =
+    drawingPhase.key === "areas"
+      ? {
+          areaTypeKey,
+          urbanClassification: AREA_TYPES.find((a) => a.key === areaTypeKey)?.urbanClassification,
+        }
+      : {}
   featuresStore.add({
     id: featureId,
     geometry: payload.storeGeometry,
@@ -283,6 +329,7 @@ async function updateStoresAfterSave(
       phaseKey: drawingPhase.key,
       label: displayLabelFor(drawingPhase, featureData),
       geomType: payload.storeGeometry.type,
+      ...areaProperties,
       ...payload.style,
     },
   })
@@ -336,8 +383,14 @@ async function saveAndUpdateStore(
 
     const saveResult = await saveToDatabase(featureData)
     if (!saveResult.ok || !saveResult.data) {
+      // The API refused the save (e.g. its turn-angle cap). Remove the drawn
+      // Geoman feature too — leaving it on the map makes a rejected road look
+      // saved until the next refresh.
+      deleteGeomanFeature(geomanFeatureData)
       showToast(
-        t("map_save_failed", { error: saveResult.error ?? t("map_save_failed_fallback") }),
+        saveResult.error?.includes("Road turn")
+          ? t("map_road_turn_too_sharp")
+          : t("map_save_failed", { error: saveResult.error ?? t("map_save_failed_fallback") }),
         "error",
       )
       return
@@ -356,6 +409,9 @@ async function saveAndUpdateStore(
     await delay(DRAW_CONFIG.geomanCleanupDelayMs)
     deleteGeomanFeature(geomanFeatureData)
   } catch (err) {
+    // Same ghost-feature problem as the refused-save branch above: never leave
+    // an unsaved drawing behind looking like it was stored.
+    deleteGeomanFeature(geomanFeatureData)
     debugError("[COMPLETE] Save error:", err)
     showToast(t("map_save_failed", { error: t(getUserMessageKey(err)) }), "error")
   } finally {
@@ -393,15 +449,19 @@ export async function completeDrawingWithGeometry(
   const modalResult = await openModalForFeature(drawingPhase, featureId, geometry)
   const isRoundabout =
     modalResult?.type === "roundabouts" && modalResult.roundaboutsTypeKey === "roundabout"
-  if (modalResult && !checkRoundaboutsPlacement(geometry, isRoundabout)) {
+  if (modalResult && !checkRoundaboutsPlacement(geometry, drawingPhase, isRoundabout)) {
     deleteGeomanFeature(geomanFeatureData)
     return
   }
-  if (modalResult && !checkDistrictPlacement(geometry, modalResult)) {
+  if (modalResult && !checkDistrictPlacement(geometry, drawingPhase, modalResult)) {
     deleteGeomanFeature(geomanFeatureData)
     return
   }
-  if (modalResult && !checkRoadPlacement(geometry, modalResult)) {
+  if (modalResult && !checkRoadPlacement(geometry, drawingPhase, modalResult)) {
+    deleteGeomanFeature(geomanFeatureData)
+    return
+  }
+  if (modalResult && !checkRoadTurnAngle(geometry, drawingPhase, modalResult)) {
     deleteGeomanFeature(geomanFeatureData)
     return
   }
@@ -424,27 +484,6 @@ export async function completeDrawingWithGeometry(
     featureId,
     geomanFeatureData,
   )
-}
-
-// ─── TURN ANGLE HELPER ────────────────────────────────────────────────────────
-
-function computeTurnAngle(
-  lat1: number,
-  lng1: number,
-  lat2: number,
-  lng2: number,
-  lat3: number,
-  lng3: number,
-): number {
-  const v1x = lng2 - lng1
-  const v1y = lat2 - lat1
-  const v2x = lng3 - lng2
-  const v2y = lat3 - lat2
-  const len1 = Math.hypot(v1x, v1y)
-  const len2 = Math.hypot(v2x, v2y)
-  if (len1 < 1e-10 || len2 < 1e-10) return 0
-  const dot = (v1x * v2x + v1y * v2y) / (len1 * len2)
-  return (Math.acos(Math.min(1, Math.max(-1, dot))) * 180) / Math.PI
 }
 
 // ─── GEOMETRY VALIDATION ──────────────────────────────────────────────────────
@@ -481,44 +520,6 @@ function validateGeometry(
     showToast(t("map_road_min_points"), "error")
     cleanup()
     return false
-  }
-  if (phase.key === "roads" && geometry.type === "LineString") {
-    const coords = geometry.coordinates as [number, number][]
-    for (let i = 0; i < coords.length - 2; i++) {
-      const [lng1, lat1] = coords[i]
-      const [lng2, lat2] = coords[i + 1]
-      const [lng3, lat3] = coords[i + 2]
-      const angle = computeTurnAngle(lat1, lng1, lat2, lng2, lat3, lng3)
-      if (angle >= 90) {
-        showToast(t("map_road_turn_too_sharp"), "error")
-        cleanup()
-        return false
-      }
-    }
-    // Whole-road turn: even if every individual corner is gentle, a road whose
-    // overall direction changes by 90° or more is still a sharp turn.
-    if (coords.length >= 3) {
-      const [flng1, flat1] = coords[0]
-      const [flng2, flat2] = coords[1]
-      const [llng1, llat1] = coords[coords.length - 2]
-      const [llng2, llat2] = coords[coords.length - 1]
-      // Compare the first and last segment vectors directly.
-      const v1x = flng2 - flng1
-      const v1y = flat2 - flat1
-      const v2x = llng2 - llng1
-      const v2y = llat2 - llat1
-      const len1 = Math.hypot(v1x, v1y)
-      const len2 = Math.hypot(v2x, v2y)
-      if (len1 > 1e-10 && len2 > 1e-10) {
-        const dot = (v1x * v2x + v1y * v2y) / (len1 * len2)
-        const overallAngle = (Math.acos(Math.min(1, Math.max(-1, dot))) * 180) / Math.PI
-        if (overallAngle >= 90) {
-          showToast(t("map_road_turn_too_sharp"), "error")
-          cleanup()
-          return false
-        }
-      }
-    }
   }
   if (
     geometry.type === "Polygon" &&

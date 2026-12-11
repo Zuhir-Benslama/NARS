@@ -1,7 +1,7 @@
 // ─── LOADER BUILD ─────────────────────────────────────────────────────────────
 // Builds GeoJSON features from loaded database entries with proper styling.
 
-import { PHASES, ROUNDABOUTS_COLOR } from "../../phases"
+import { AREA_TYPES, PHASES, ROUNDABOUTS_COLOR } from "../../phases"
 import { ROUNDABOUTS_CONFIG } from "../../config"
 import { featureDataToGeometry, roundaboutsGeometryKind } from "./feature-data"
 import { displayLabelFor } from "./feature-labels"
@@ -24,6 +24,18 @@ export function buildGeoJsonFeature(
   const style = getFeatureStyle(phase, data as ModalResult)
   const sanitizedLabelLatin = sanitizeApiText(data.labelLatin)
   const displayLabel = displayLabelFor(phase, data)
+
+  // Carry the settlement classification into the GeoJSON properties so the
+  // phase filters can hide dispersed settlements in urban-only phases without
+  // re-reading the layer store. Only areas have a settlement type.
+  const areaProperties =
+    phase.key === "areas"
+      ? {
+          areaTypeKey: data.areaTypeKey,
+          urbanClassification: AREA_TYPES.find((a) => a.key === data.areaTypeKey)
+            ?.urbanClassification,
+        }
+      : {}
 
   debugLog(
     "[buildGeoJson]",
@@ -86,6 +98,7 @@ export function buildGeoJsonFeature(
       label: displayLabel,
       labelLatin: sanitizedLabelLatin,
       geomType: "Point",
+      ...areaProperties,
       ...style,
     }
     // Ensure house-entrance markers always render their circle even if the
@@ -116,6 +129,7 @@ export function buildGeoJsonFeature(
           label: displayLabel,
           labelLatin: sanitizedLabelLatin,
           geomType: "LineString",
+          ...areaProperties,
           ...style,
         },
       }
@@ -129,6 +143,7 @@ export function buildGeoJsonFeature(
           label: displayLabel,
           labelLatin: sanitizedLabelLatin,
           geomType: "Polygon",
+          ...areaProperties,
           ...style,
         },
       }

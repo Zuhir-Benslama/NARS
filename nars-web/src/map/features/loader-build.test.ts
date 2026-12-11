@@ -80,6 +80,40 @@ describe("buildGeoJsonFeature", () => {
     expect(result!.properties.geomType).toBe("Polygon")
   })
 
+  it("carries the urban settlement classification into properties", () => {
+    const result = buildGeoJsonFeature(
+      "db-urban",
+      data({
+        areaTypeKey: "central_urban",
+        coordinates: [
+          { lat: 1, lng: 2 },
+          { lat: 3, lng: 4 },
+          { lat: 5, lng: 6 },
+        ],
+      }),
+      areasPhase,
+    )
+    expect(result!.properties.areaTypeKey).toBe("central_urban")
+    expect(result!.properties.urbanClassification).toBe("urban")
+  })
+
+  it("carries the dispersed settlement classification into properties", () => {
+    const result = buildGeoJsonFeature(
+      "db-dispersed",
+      data({
+        areaTypeKey: "village",
+        coordinates: [
+          { lat: 1, lng: 2 },
+          { lat: 3, lng: 4 },
+          { lat: 5, lng: 6 },
+        ],
+      }),
+      areasPhase,
+    )
+    expect(result!.properties.areaTypeKey).toBe("village")
+    expect(result!.properties.urbanClassification).toBe("dispersed")
+  })
+
   it("builds a hollow LineString circle for a roundabout with radius", () => {
     const result = buildGeoJsonFeature(
       "db-4",

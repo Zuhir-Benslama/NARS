@@ -260,6 +260,91 @@ describe("commitEditMode", () => {
     expect(mockRepatchMarker).toHaveBeenCalled()
   })
 
+  it("rejects an urban road edit that turns 90 degrees or more", async () => {
+    const { useLayerStore } = await import("../../stores/layerStore")
+    const entry = {
+      id: "feat_sharp",
+      dbId: "db-sharp",
+      type: "line",
+      data: {
+        type: "roads",
+        label: "R3",
+        decisionNumber: "",
+        decisionDate: "",
+        roadTypeKey: "street",
+        coordinates: [
+          { lat: 36.5, lng: 127.5 },
+          { lat: 36.5, lng: 127.6 },
+        ],
+      },
+    } as unknown as LayerEntry
+    useLayerStore().addFeature("roads" as never, entry as never)
+    mockGetActiveEditEntry.mockReturnValue(entry)
+    mockGetActiveEditCoordsSnapshot.mockReturnValue([
+      { lat: 36.5, lng: 127.5 },
+      { lat: 36.5, lng: 127.6 },
+    ])
+    mockGetActiveGeomanFeatureId.mockReturnValue("gm-1")
+    getSetCtx({
+      geoman: geomanWithFeatures({
+        id: "gm-1",
+        type: "LineString",
+        coordinates: [
+          [127.5, 36.5],
+          [127.6, 36.5],
+          [127.6, 36.6],
+        ],
+      }),
+    })
+    const mod = await loadMod()
+
+    await mod.commitEditMode()
+
+    expect(mockShowToast).toHaveBeenCalledWith("map_road_turn_too_sharp", "error")
+    expect(mockApiFetch).not.toHaveBeenCalled()
+    expect(mockDisableEditMode).toHaveBeenCalled()
+  })
+
+  it("allows a dispersed road edit that turns more than 90 degrees", async () => {
+    const { useLayerStore } = await import("../../stores/layerStore")
+    const entry = {
+      id: "feat_dispersed",
+      dbId: "db-dispersed",
+      type: "line",
+      data: {
+        type: "roads",
+        label: "R4",
+        decisionNumber: "",
+        decisionDate: "",
+        roadTypeKey: "communal_road",
+        coordinates: [
+          { lat: 36.5, lng: 127.5 },
+          { lat: 36.5, lng: 127.6 },
+        ],
+      },
+    } as unknown as LayerEntry
+    useLayerStore().addFeature("roads" as never, entry as never)
+    mockGetActiveEditEntry.mockReturnValue(entry)
+    mockGetActiveGeomanFeatureId.mockReturnValue("gm-1")
+    getSetCtx({
+      geoman: geomanWithFeatures({
+        id: "gm-1",
+        type: "LineString",
+        coordinates: [
+          [127.5, 36.5],
+          [127.6, 36.5],
+          [127.6, 36.6],
+        ],
+      }),
+    })
+    const mod = await loadMod()
+
+    await mod.commitEditMode()
+
+    expect(mockShowToast).not.toHaveBeenCalledWith("map_road_turn_too_sharp", "error")
+    expect(mockApiFetch).toHaveBeenCalledTimes(1)
+  })
+
   it("does not read geoman geometry when there is no active geoman feature id", async () => {
     const { useLayerStore } = await import("../../stores/layerStore")
     const entry = lineEntry()

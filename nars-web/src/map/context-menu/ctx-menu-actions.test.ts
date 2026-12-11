@@ -241,6 +241,69 @@ describe("editFeatureInfo", () => {
     expect(body.data.coordinates).toEqual([{ lat: 36, lng: 127 }])
     expect(mockShowToast).toHaveBeenCalledWith("map_feature_updated", "success")
   })
+
+  it("blocks retyping a bent road as an urban type", async () => {
+    addLayerEntry("roads", {
+      dbId: "r-sharp",
+      type: "line",
+      data: {
+        type: "roads",
+        label: "R",
+        coordinates: [
+          { lat: 36.5, lng: 127.5 },
+          { lat: 36.5, lng: 127.6 },
+          { lat: 36.6, lng: 127.6 },
+        ],
+        decisionNumber: "",
+        decisionDate: "",
+        roadTypeKey: "communal_road",
+      },
+    })
+    mockOpenEditModal.mockResolvedValue({
+      type: "roads",
+      label: "R",
+      decisionNumber: "",
+      decisionDate: "",
+      roadTypeKey: "street",
+    })
+
+    await mod.editFeatureInfo("r-sharp")
+
+    expect(mockShowToast).toHaveBeenCalledWith("map_road_turn_too_sharp", "error")
+    expect(mockApiFetch).not.toHaveBeenCalled()
+  })
+
+  it("allows retyping a bent road as a dispersed type", async () => {
+    addLayerEntry("roads", {
+      dbId: "r-bent",
+      type: "line",
+      data: {
+        type: "roads",
+        label: "R",
+        coordinates: [
+          { lat: 36.5, lng: 127.5 },
+          { lat: 36.5, lng: 127.6 },
+          { lat: 36.6, lng: 127.6 },
+        ],
+        decisionNumber: "",
+        decisionDate: "",
+        roadTypeKey: "street",
+      },
+    })
+    mockOpenEditModal.mockResolvedValue({
+      type: "roads",
+      label: "R",
+      decisionNumber: "",
+      decisionDate: "",
+      roadTypeKey: "communal_road",
+    })
+    mockApiFetch.mockResolvedValue({ success: true })
+
+    await mod.editFeatureInfo("r-bent")
+
+    expect(mockShowToast).not.toHaveBeenCalledWith("map_road_turn_too_sharp", "error")
+    expect(mockApiFetch).toHaveBeenCalled()
+  })
 })
 
 describe("removeFeature", () => {

@@ -23,6 +23,7 @@ import { commitDraftEdit, cancelDraftEdit } from "../drafts/draft-edit"
 import { dedupePolygonRing } from "./geometry-sanitize"
 import { updateEndpointMarkers } from "../roads/road-markers"
 import { getRoadSide } from "../../lib/validation"
+import { roadTurnViolation } from "../../lib/road-turn"
 import { isPlainRoundabouts, plainRoundaboutsPlacementError } from "../../lib/roundabouts"
 import {
   renumberEntranceAfterChange,
@@ -220,6 +221,22 @@ export async function commitEditMode(): Promise<void> {
     if (!geometryWithinMunicipalLimit(editedGeometry)) {
       const phase = PHASES.find((p) => p.key === entry.data.type)
       showToast(t("alert_outside_boundary", { feature: phase?.label ?? entry.data.type }), "error")
+      await cancelEditMode()
+      return
+    }
+
+    // Dragging road vertices is another way to bend an urban road; apply the
+    // same turn cap as drawing so an edit cannot bypass it.
+    const roadData = entry.data as {
+      type?: string
+      roadTypeKey?: string
+      coordinates?: LatLng[]
+    }
+    if (
+      roadData.type === "roads" &&
+      roadTurnViolation(roadData.coordinates ?? [], roadData.roadTypeKey)
+    ) {
+      showToast(t("map_road_turn_too_sharp"), "error")
       await cancelEditMode()
       return
     }

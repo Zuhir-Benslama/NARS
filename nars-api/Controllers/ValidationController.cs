@@ -20,9 +20,19 @@ public class ValidationController(
 
     private double MaxRoadTurnAngleDegrees => validationOptions.Value.RoadTurnAngleDegrees;
 
+    /// <summary>
+    /// Manual urban roads are capped hard at 90°; the configurable value can only
+    /// lower that. Generation keeps <see cref="MaxRoadTurnAngleDegrees"/>.
+    /// </summary>
+    private double MaxManualUrbanRoadTurnDegrees =>
+        Math.Min(MaxRoadTurnAngleDegrees, GeometryHelper.MaxUrbanRoadTurnDegrees);
+
     private double RoadConnectivityDistanceMeters => validationOptions.Value.RoadConnectivityMeters;
 
     private int MaxCoordinateCount => validationOptions.Value.MaxCoordinateCount;
+
+    private static bool IsDispersedRoad(string? roadTypeKey) =>
+        roadTypeKey is not null && FeatureTypes.RoadLayers.DispersedSettlement.Contains(roadTypeKey);
 
     /// <summary>Checks whether the user has already created a main urban area.</summary>
     [HttpGet("validate/area/main-urban-exists")]
@@ -77,39 +87,48 @@ public class ValidationController(
             return Problem(detail: boundsError, statusCode: 400);
         }
 
-        for (var i = 0; i < body.Coordinates.Count - 2; i++)
+        // Dispersed-settlement roads link sparse settlements across the
+        // countryside and may turn more than 90°; urban road types keep the cap.
+        if (!IsDispersedRoad(body.RoadTypeKey))
         {
-            var p1 = body.Coordinates[i];
-            var p2 = body.Coordinates[i + 1];
-            var p3 = body.Coordinates[i + 2];
-
-            var angle = GeometryHelper.ComputeTurnAngle(p1.Lat, p1.Lng, p2.Lat, p2.Lng, p3.Lat, p3.Lng);
-
-            if (angle >= MaxRoadTurnAngleDegrees)
+            var totalTurn = 0.0;
+            for (var i = 0; i < body.Coordinates.Count - 2; i++)
             {
-                return Ok(new ValidateRoadResponse(false,
-                    $"Road turn at point {i + 2} is {angle:F1}°, which exceeds the {MaxRoadTurnAngleDegrees}° maximum."));
-            }
-        }
+                var p1 = body.Coordinates[i];
+                var p2 = body.Coordinates[i + 1];
+                var p3 = body.Coordinates[i + 2];
 
-        // Whole-road turn: even gentle corners can add up to a change in
-        // overall direction that exceeds the configured maximum.
-        if (body.Coordinates.Count >= 3)
-        {
-            var v1x = body.Coordinates[1].Lng - body.Coordinates[0].Lng;
-            var v1y = body.Coordinates[1].Lat - body.Coordinates[0].Lat;
-            var v2x = body.Coordinates[body.Coordinates.Count - 1].Lng - body.Coordinates[body.Coordinates.Count - 2].Lng;
-            var v2y = body.Coordinates[body.Coordinates.Count - 1].Lat - body.Coordinates[body.Coordinates.Count - 2].Lat;
-            var len1 = Math.Sqrt(v1x * v1x + v1y * v1y);
-            var len2 = Math.Sqrt(v2x * v2x + v2y * v2y);
-            if (len1 > 1e-10 && len2 > 1e-10)
-            {
-                var dot = (v1x * v2x + v1y * v2y) / (len1 * len2);
-                var overall = Math.Acos(Math.Clamp(dot, -1.0, 1.0)) * (180.0 / Math.PI);
-                if (overall >= MaxRoadTurnAngleDegrees)
+                var angle = GeometryHelper.ComputeTurnAngle(p1.Lat, p1.Lng, p2.Lat, p2.Lng, p3.Lat, p3.Lng);
+
+                if (angle >= MaxManualUrbanRoadTurnDegrees)
                 {
                     return Ok(new ValidateRoadResponse(false,
-                        $"Road turn is {overall:F1}°, which exceeds the {MaxRoadTurnAngleDegrees}° maximum."));
+                        $"Road turn at point {i + 2} is {angle:F1}°, which exceeds the {MaxManualUrbanRoadTurnDegrees}° maximum."));
+                }
+
+                totalTurn += angle;
+            }
+
+            // Gentle corners can add up to a total turn of the maximum or more.
+            if (totalTurn >= MaxManualUrbanRoadTurnDegrees)
+            {
+                return Ok(new ValidateRoadResponse(false,
+                    $"Road turns {totalTurn:F1}° in total, which exceeds the {MaxManualUrbanRoadTurnDegrees}° maximum."));
+            }
+
+            // Whole-road turn: even gentle corners can add up to a change in
+            // overall direction that exceeds the configured maximum.
+            if (body.Coordinates.Count >= 3)
+            {
+                var overall = GeometryHelper.ComputeOverallTurnAngle(
+                    (body.Coordinates[0].Lat, body.Coordinates[0].Lng),
+                    (body.Coordinates[1].Lat, body.Coordinates[1].Lng),
+                    (body.Coordinates[body.Coordinates.Count - 2].Lat, body.Coordinates[body.Coordinates.Count - 2].Lng),
+                    (body.Coordinates[body.Coordinates.Count - 1].Lat, body.Coordinates[body.Coordinates.Count - 1].Lng));
+                if (overall >= MaxManualUrbanRoadTurnDegrees)
+                {
+                    return Ok(new ValidateRoadResponse(false,
+                        $"Road turn is {overall:F1}°, which exceeds the {MaxManualUrbanRoadTurnDegrees}° maximum."));
                 }
             }
         }

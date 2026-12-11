@@ -20,7 +20,7 @@ import {
   clearSpecialNumberingForFeature,
   specialModeForFeature,
 } from "./special-numbering"
-import { PHASES, ROUNDABOUTS_COLOR } from "../phases"
+import { AREA_TYPES, PHASES, ROUNDABOUTS_COLOR } from "../phases"
 import { ROUNDABOUTS_CONFIG } from "../config"
 import { getDefaultStyle } from "./draw/draw-save"
 import { t } from "../i18n"
@@ -312,6 +312,15 @@ export async function undo(): Promise<void> {
         : getDefaultStyle(phase?.color ?? "#8e44ad")
 
       const geometry = entryDataToGeometry(entry.data, geometryKind)
+      const areaTypeKey = (entry.data as { areaTypeKey?: string }).areaTypeKey
+      const areaProperties =
+        phaseKey === "areas"
+          ? {
+              areaTypeKey,
+              urbanClassification: AREA_TYPES.find((a) => a.key === areaTypeKey)
+                ?.urbanClassification,
+            }
+          : {}
       useFeaturesStore().add({
         id: newId,
         geometry,
@@ -320,6 +329,7 @@ export async function undo(): Promise<void> {
           phaseKey,
           label: phase ? displayLabelFor(phase, entry.data) : entry.data.label,
           geomType: geometry.type,
+          ...areaProperties,
           ...style,
         },
       })

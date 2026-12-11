@@ -159,6 +159,40 @@ describe("loader-db", () => {
     expect(store.getFeature("n")?.data.type).toBe("namingPanels")
   })
 
+  it("falls back to the DB layer when an area's settlement subtype is missing", async () => {
+    const feature = {
+      id: "legacy-village",
+      layer: "village",
+      data: { type: "areas", coordinates: [], label: "Old Village" },
+    }
+    mockApiFetch.mockResolvedValue({ ok: true, json: () => Promise.resolve([feature]) })
+    mockGetFeatureType.mockReturnValue("polygon")
+    mockBuildGeoJsonFeature.mockReturnValue(null)
+
+    await loadFromDatabase()
+
+    const { useLayerStore } = await import("../../stores/layerStore")
+    const entry = useLayerStore().getFeature("legacy-village")
+    expect((entry?.data as { areaTypeKey?: string }).areaTypeKey).toBe("village")
+  })
+
+  it("keeps an area's stored settlement subtype when present", async () => {
+    const feature = {
+      id: "area-with-subtype",
+      layer: "central_urban",
+      data: { type: "areas", areaTypeKey: "city", coordinates: [], label: "City" },
+    }
+    mockApiFetch.mockResolvedValue({ ok: true, json: () => Promise.resolve([feature]) })
+    mockGetFeatureType.mockReturnValue("polygon")
+    mockBuildGeoJsonFeature.mockReturnValue(null)
+
+    await loadFromDatabase()
+
+    const { useLayerStore } = await import("../../stores/layerStore")
+    const entry = useLayerStore().getFeature("area-with-subtype")
+    expect((entry?.data as { areaTypeKey?: string }).areaTypeKey).toBe("city")
+  })
+
   it("normalizes a legacy roundabouts subtype key on load", async () => {
     const feature = {
       id: "legacy-roundabout",

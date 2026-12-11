@@ -266,4 +266,22 @@ describe("openModalForFeature", () => {
 
     expect(mockOpenModal).toHaveBeenCalledWith(3, "feat_1", { roadInUrbanArea: false })
   })
+
+  it("passes roadInUrbanArea=false for a polygon-shaped road drawn outside urban areas", async () => {
+    mockOpenModal.mockResolvedValue(null)
+
+    await mod.openModalForFeature(PHASES[3], "feat_1", {
+      type: "Polygon",
+      coordinates: [
+        [
+          [5, 5],
+          [6, 5],
+          [6, 6],
+          [5, 5],
+        ],
+      ],
+    })
+
+    expect(mockOpenModal).toHaveBeenCalledWith(3, "feat_1", { roadInUrbanArea: false })
+  })
 })

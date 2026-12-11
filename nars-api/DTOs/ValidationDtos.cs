@@ -10,7 +10,9 @@ public record CoordDto(
 
 public record ValidateRoadRequest(
     [Required][property: JsonPropertyName("coordinates")]
-    List<CoordDto> Coordinates
+    List<CoordDto> Coordinates,
+    [property: JsonPropertyName("roadTypeKey")]
+    string? RoadTypeKey = null
 );
 
 public record ValidateRoadResponse(

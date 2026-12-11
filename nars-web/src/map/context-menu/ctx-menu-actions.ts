@@ -12,6 +12,7 @@ import { showToast, showConfirm } from "../../lib/toast"
 import type { FeatureData, FeatureTypeKey } from "../../types"
 import { getUserMessageKey } from "../../lib/errors"
 import { isPlainRoundabouts, plainRoundaboutsPlacementError } from "../../lib/roundabouts"
+import { roadTurnViolation } from "../../lib/road-turn"
 import { t } from "../../i18n"
 import { displayLabelFor } from "../features/feature-labels"
 import { recordDelete } from "../undo"
@@ -105,6 +106,19 @@ export async function editFeatureInfo(dbId: string): Promise<void> {
         ),
         "error",
       )
+      return
+    }
+  }
+
+  // Re-typing a road as an urban type must respect the turn cap too, e.g. a
+  // freely-turning dispersed road cannot become a "street" while bent >90°.
+  if (entry.data.type === "roads") {
+    const roadData = mergedData as {
+      roadTypeKey?: string
+      coordinates?: Array<{ lat: number; lng: number }>
+    }
+    if (roadTurnViolation(roadData.coordinates ?? [], roadData.roadTypeKey)) {
+      showToast(t("map_road_turn_too_sharp"), "error")
       return
     }
   }

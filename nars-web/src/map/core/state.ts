@@ -115,5 +115,9 @@ export interface MaplibreFeature {
     mainEntranceDbId?: string
     mainEntranceLabel?: string
     roadDbId?: string
+    /** Settlement subtype for area features (e.g. "village", "central_urban"). */
+    areaTypeKey?: string
+    /** Settlement classification used by phase filters. */
+    urbanClassification?: "urban" | "dispersed"
   }
 }

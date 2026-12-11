@@ -13,6 +13,25 @@ public static class GeometryHelper
     private const double DegToRad = Math.PI / 180.0;
 
     /// <summary>
+    /// Hard upper bound for an urban road's turn. The front-end enforces this on
+    /// every draw/edit; the API repeats it so a client cannot save a 90°+ bend.
+    /// Generation keeps its own (relaxed) <see cref="ValidationOptions.RoadTurnAngleDegrees"/>.
+    /// </summary>
+    public const double MaxUrbanRoadTurnDegrees = 90.0;
+
+    /// <summary>
+    /// Projects a coordinate to Web-Mercator. Straight segments stay straight in
+    /// this space, so angles measured here match what MapLibre renders. Measuring
+    /// raw lon/lat degrees under-reports turns away from the equator (at ~36° a
+    /// screen 90° corner can read ~79°), which used to let sharp roads through.
+    /// </summary>
+    private static (double X, double Y) ToMercator(double lat, double lng)
+    {
+        var clampedLat = Math.Clamp(lat, -85.05112878, 85.05112878);
+        return (lng * DegToRad, Math.Log(Math.Tan(Math.PI / 4 + clampedLat * DegToRad / 2)));
+    }
+
+    /// <summary>
     /// Finds the nearest road segment to a marker point using cosine-corrected Euclidean distance.
     /// Returns the index of the nearest segment in <paramref name="roadCoords"/>.
     /// </summary>
@@ -265,6 +284,7 @@ public static class GeometryHelper
 
     /// <summary>
     /// Computes the turn angle (in degrees) at the middle point of three consecutive coordinates.
+    /// Measured in Web-Mercator space so it matches the angle drawn on the map.
     /// Returns 0 if segments are degenerate (length ≈ 0).
     /// </summary>
     public static double ComputeTurnAngle(
@@ -272,13 +292,45 @@ public static class GeometryHelper
         double lat2, double lng2,
         double lat3, double lng3)
     {
-        double v1x = lng2 - lng1, v1y = lat2 - lat1;
-        double v2x = lng3 - lng2, v2y = lat3 - lat2;
+        var (x1, y1) = ToMercator(lat1, lng1);
+        var (x2, y2) = ToMercator(lat2, lng2);
+        var (x3, y3) = ToMercator(lat3, lng3);
+
+        double v1x = x2 - x1, v1y = y2 - y1;
+        double v2x = x3 - x2, v2y = y3 - y2;
 
         var len1 = Math.Sqrt(v1x * v1x + v1y * v1y);
         var len2 = Math.Sqrt(v2x * v2x + v2y * v2y);
 
-        if (len1 < 1e-10 || len2 < 1e-10)
+        if (len1 < 1e-12 || len2 < 1e-12)
+        {
+            return 0;
+        }
+
+        var dot = (v1x * v2x + v1y * v2y) / (len1 * len2);
+        return Math.Acos(Math.Clamp(dot, -1.0, 1.0)) * (180.0 / Math.PI);
+    }
+
+    /// <summary>
+    /// Direction change (in degrees) from a polyline's first segment to its last
+    /// segment, measured in Web-Mercator space. Returns 0 for degenerate segments.
+    /// </summary>
+    public static double ComputeOverallTurnAngle(
+        (double Lat, double Lng) firstStart,
+        (double Lat, double Lng) firstEnd,
+        (double Lat, double Lng) lastStart,
+        (double Lat, double Lng) lastEnd)
+    {
+        var (x1, y1) = ToMercator(firstStart.Lat, firstStart.Lng);
+        var (x2, y2) = ToMercator(firstEnd.Lat, firstEnd.Lng);
+        var (x3, y3) = ToMercator(lastStart.Lat, lastStart.Lng);
+        var (x4, y4) = ToMercator(lastEnd.Lat, lastEnd.Lng);
+
+        double v1x = x2 - x1, v1y = y2 - y1;
+        double v2x = x4 - x3, v2y = y4 - y3;
+        var len1 = Math.Sqrt(v1x * v1x + v1y * v1y);
+        var len2 = Math.Sqrt(v2x * v2x + v2y * v2y);
+        if (len1 < 1e-12 || len2 < 1e-12)
         {
             return 0;
         }

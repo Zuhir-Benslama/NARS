@@ -1,6 +1,6 @@
 // ─── LABELS & LAYER VISIBILITY ───────────────────────────────────────────────
 
-import { PHASES, getVisiblePhaseKeys } from "../../phases"
+import { PHASES, getVisiblePhaseKeys, hidesDispersedSettlements } from "../../phases"
 import { useAppStore } from "../../stores/appStore"
 import type * as maplibregl from "maplibre-gl"
 import { getCtx } from "../core/state"
@@ -193,6 +193,13 @@ export function refreshLayerVisibility(): void {
 
   const visibleLayers = getVisiblePhaseKeys(currentPhaseKey ?? "")
   const emphasizeNamingPanels = currentPhaseKey === "namingPanels"
+
+  // Dispersed settlements are context for most phases but must not be drawn
+  // while editing districts, roundabouts or roads (urban-only phases).
+  const hideDispersedSettlements = hidesDispersedSettlements(currentPhaseKey ?? "")
+  const settlementVisibilityFilters: maplibregl.FilterSpecification[] = hideDispersedSettlements
+    ? [["!=", ["get", "urbanClassification"], "dispersed"]]
+    : []
   const phaseFilter =
     visibleLayers.length === 1
       ? ["==", ["get", "phaseKey"], visibleLayers[0]]
@@ -256,11 +263,17 @@ export function refreshLayerVisibility(): void {
           ? [
               "all",
               ["==", ["geometry-type"], geomType],
+              ...settlementVisibilityFilters,
               phaseScopedFilter,
               // Panel names are drawn by the collision-aware offset layer.
               ["!=", ["get", "phaseKey"], "namingPanels"],
             ]
-          : ["all", ["==", ["geometry-type"], geomType], phaseScopedFilter]
+          : [
+              "all",
+              ["==", ["geometry-type"], geomType],
+              ...settlementVisibilityFilters,
+              phaseScopedFilter,
+            ]
       map.setFilter(layerId, combinedFilter as maplibregl.FilterSpecification)
     }
   }

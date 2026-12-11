@@ -127,6 +127,14 @@ function processFeature(
       delete roundaboutsData.cityCenterTypeKey
     }
 
+    // Area rows always carry their settlement subtype in the DB layer column;
+    // fall back to it for old rows whose JSON predates `areaTypeKey`, so the
+    // dispersed-settlement phase filter can still classify them correctly.
+    if (phaseKey === "areas") {
+      const areaData = data as FeatureDataByType & { areaTypeKey?: string }
+      areaData.areaTypeKey ??= feature.layer
+    }
+
     const layerEntry: LayerEntry = {
       id: `feat_${feature.id}`,
       dbId: feature.id,

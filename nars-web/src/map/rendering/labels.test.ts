@@ -56,6 +56,42 @@ describe("labels", () => {
       expect(() => refreshLayerVisibility()).not.toThrow()
     })
 
+    it("hides dispersed settlements in districts, roundabouts and roads phases", () => {
+      const appStore = useAppStore()
+      for (const phaseKey of ["districts", "roundabouts", "roads"]) {
+        map.setFilter.mockClear()
+        appStore.currentPhase = phaseIndex(phaseKey)
+        refreshLayerVisibility()
+
+        const polygonFilter = map.setFilter.mock.calls.find(
+          ([layerId]) => layerId === "nars-polygon-fill",
+        )
+        expect(JSON.stringify(polygonFilter?.[1])).toContain(
+          '["!=",["get","urbanClassification"],"dispersed"]',
+        )
+      }
+    })
+
+    it("keeps dispersed settlements visible in the other phases", () => {
+      const appStore = useAppStore()
+      for (const phaseKey of [
+        "areas",
+        "publicBuildings",
+        "publicSpaces",
+        "houseEntrances",
+        "namingPanels",
+      ]) {
+        map.setFilter.mockClear()
+        appStore.currentPhase = phaseIndex(phaseKey)
+        refreshLayerVisibility()
+
+        const polygonFilter = map.setFilter.mock.calls.find(
+          ([layerId]) => layerId === "nars-polygon-fill",
+        )
+        expect(JSON.stringify(polygonFilter?.[1])).not.toContain("urbanClassification")
+      }
+    })
+
     it("shows endpoint layers during roads phase", () => {
       const appStore = useAppStore()
       appStore.currentPhase = phaseIndex("roads")
