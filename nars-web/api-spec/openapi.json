@@ -4147,6 +4147,9 @@
             "items": {
               "$ref": "#/components/schemas/CoordDto"
             }
+          },
+          "roadTypeKey": {
+            "type": ["null", "string"]
           }
         }
       },
