@@ -394,49 +394,8 @@ public class FeaturesController(
             coords.Add((lat, lng));
         }
 
-        if (coords.Count < 2)
-        {
-            return true;
-        }
-
-        var totalTurn = 0.0;
-        for (var i = 0; i < coords.Count - 2; i++)
-        {
-            var angle = GeometryHelper.ComputeTurnAngle(
-                coords[i].Lat, coords[i].Lng,
-                coords[i + 1].Lat, coords[i + 1].Lng,
-                coords[i + 2].Lat, coords[i + 2].Lng);
-
-            if (angle >= MaxManualUrbanRoadTurnDegrees)
-            {
-                error = $"Road turn at point {i + 2} is {angle:F1}°, which exceeds the {MaxManualUrbanRoadTurnDegrees}° maximum.";
-                return false;
-            }
-
-            totalTurn += angle;
-        }
-
-        // Gentle corners can accumulate to a total turn of the maximum or more
-        // even when no single corner and the overall direction stay below it.
-        if (totalTurn >= MaxManualUrbanRoadTurnDegrees)
-        {
-            error = $"Road turns {totalTurn:F1}° in total, which exceeds the {MaxManualUrbanRoadTurnDegrees}° maximum.";
-            return false;
-        }
-
-        // Whole-road turn.
-        if (coords.Count >= 3)
-        {
-            var overall = GeometryHelper.ComputeOverallTurnAngle(
-                coords[0], coords[1], coords[coords.Count - 2], coords[coords.Count - 1]);
-            if (overall >= MaxManualUrbanRoadTurnDegrees)
-            {
-                error = $"Road turn is {overall:F1}°, which exceeds the {MaxManualUrbanRoadTurnDegrees}° maximum.";
-                return false;
-            }
-        }
-
-        return true;
+        error = GeometryHelper.FindRoadTurnViolation(coords, MaxManualUrbanRoadTurnDegrees);
+        return error is null;
     }
 
     /// <summary>

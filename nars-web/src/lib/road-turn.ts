@@ -64,8 +64,35 @@ function angleBetween(a: ProjectedPoint, b: ProjectedPoint, c: ProjectedPoint): 
   return (Math.acos(Math.min(1, Math.max(-1, dot))) * 180) / Math.PI
 }
 
-function samePoint(a: RoadPoint, b: RoadPoint): boolean {
-  return Math.abs(a.lat - b.lat) < 1e-12 && Math.abs(a.lng - b.lng) < 1e-12
+/** Below this projected length a segment has no direction (see `angleBetween`). */
+const DEGENERATE_SEGMENT = 1e-12
+
+function samePoint(a: ProjectedPoint, b: ProjectedPoint): boolean {
+  return Math.hypot(a.x - b.x, a.y - b.y) < DEGENERATE_SEGMENT
+}
+
+/**
+ * Projects the path and drops every vertex that repeats the one before it.
+ * Snapping makes repeats common: clicking the same vertex twice, or the
+ * double-click that finishes a line, puts identical coordinates side by side.
+ * A zero-length segment has no direction, so every corner touching it measured
+ * 0° — a repeated vertex at a 95° corner hid that corner from the per-corner,
+ * accumulated and overall checks alike, and the road was saved. Skipping the
+ * repeats measures the corner between the real segments on either side.
+ */
+function distinctProjectedPath(coordinates: ReadonlyArray<RoadPoint>): {
+  points: ProjectedPoint[]
+  indices: number[]
+} {
+  const points: ProjectedPoint[] = []
+  const indices: number[] = []
+  coordinates.forEach((coordinate, i) => {
+    const p = project(coordinate)
+    if (points.length > 0 && samePoint(points[points.length - 1], p)) return
+    points.push(p)
+    indices.push(i)
+  })
+  return { points, indices }
 }
 
 /**
@@ -108,12 +135,16 @@ export function roadTurnViolation(
   maxDegrees: number = MAX_URBAN_ROAD_TURN_DEGREES,
 ): RoadTurnViolation | null {
   if (isDispersedRoadType(roadTypeKey)) return null
-  if (coordinates.length < 3) return null
+
+  // Every check below runs on the path without repeated vertices, so no
+  // segment is zero-length and no corner can read as 0°.
+  const distinct = distinctProjectedPath(coordinates)
+  if (distinct.points.length < 3) return null
 
   const closed =
-    coordinates.length > 3 && samePoint(coordinates[0], coordinates[coordinates.length - 1])
-  const path = closed ? coordinates.slice(0, -1) : coordinates
-  const points = path.map(project)
+    distinct.points.length > 3 &&
+    samePoint(distinct.points[0], distinct.points[distinct.points.length - 1])
+  const points = closed ? distinct.points.slice(0, -1) : distinct.points
   const count = points.length
   if (count < 3) return null
 
@@ -124,7 +155,7 @@ export function roadTurnViolation(
     const c = points[(k + 2) % count]
     const angle = angleBetween(points[k % count], b, c)
     if (angle >= maxDegrees) {
-      return { kind: "corner", angle, index: (k + 1) % count }
+      return { kind: "corner", angle, index: distinct.indices[(k + 1) % count] }
     }
     accumulatedTurn += angle
   }
@@ -132,17 +163,16 @@ export function roadTurnViolation(
     return { kind: "accumulated", angle: accumulatedTurn }
   }
 
-  const first = project(coordinates[0])
-  const second = project(coordinates[1])
-  const penultimate = project(coordinates[coordinates.length - 2])
-  const last = project(coordinates[coordinates.length - 1])
+  const [first, second] = distinct.points
+  const penultimate = distinct.points[distinct.points.length - 2]
+  const last = distinct.points[distinct.points.length - 1]
   const v1x = second.x - first.x
   const v1y = second.y - first.y
   const v2x = last.x - penultimate.x
   const v2y = last.y - penultimate.y
   const len1 = Math.hypot(v1x, v1y)
   const len2 = Math.hypot(v2x, v2y)
-  if (len1 > 1e-12 && len2 > 1e-12) {
+  if (len1 > DEGENERATE_SEGMENT && len2 > DEGENERATE_SEGMENT) {
     const dot = (v1x * v2x + v1y * v2y) / (len1 * len2)
     const overall = (Math.acos(Math.min(1, Math.max(-1, dot))) * 180) / Math.PI
     if (overall >= maxDegrees) {

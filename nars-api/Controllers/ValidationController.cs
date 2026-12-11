@@ -91,45 +91,12 @@ public class ValidationController(
         // countryside and may turn more than 90°; urban road types keep the cap.
         if (!IsDispersedRoad(body.RoadTypeKey))
         {
-            var totalTurn = 0.0;
-            for (var i = 0; i < body.Coordinates.Count - 2; i++)
+            var turnError = GeometryHelper.FindRoadTurnViolation(
+                body.Coordinates.Select(c => (c.Lat, c.Lng)).ToList(),
+                MaxManualUrbanRoadTurnDegrees);
+            if (turnError is not null)
             {
-                var p1 = body.Coordinates[i];
-                var p2 = body.Coordinates[i + 1];
-                var p3 = body.Coordinates[i + 2];
-
-                var angle = GeometryHelper.ComputeTurnAngle(p1.Lat, p1.Lng, p2.Lat, p2.Lng, p3.Lat, p3.Lng);
-
-                if (angle >= MaxManualUrbanRoadTurnDegrees)
-                {
-                    return Ok(new ValidateRoadResponse(false,
-                        $"Road turn at point {i + 2} is {angle:F1}°, which exceeds the {MaxManualUrbanRoadTurnDegrees}° maximum."));
-                }
-
-                totalTurn += angle;
-            }
-
-            // Gentle corners can add up to a total turn of the maximum or more.
-            if (totalTurn >= MaxManualUrbanRoadTurnDegrees)
-            {
-                return Ok(new ValidateRoadResponse(false,
-                    $"Road turns {totalTurn:F1}° in total, which exceeds the {MaxManualUrbanRoadTurnDegrees}° maximum."));
-            }
-
-            // Whole-road turn: even gentle corners can add up to a change in
-            // overall direction that exceeds the configured maximum.
-            if (body.Coordinates.Count >= 3)
-            {
-                var overall = GeometryHelper.ComputeOverallTurnAngle(
-                    (body.Coordinates[0].Lat, body.Coordinates[0].Lng),
-                    (body.Coordinates[1].Lat, body.Coordinates[1].Lng),
-                    (body.Coordinates[body.Coordinates.Count - 2].Lat, body.Coordinates[body.Coordinates.Count - 2].Lng),
-                    (body.Coordinates[body.Coordinates.Count - 1].Lat, body.Coordinates[body.Coordinates.Count - 1].Lng));
-                if (overall >= MaxManualUrbanRoadTurnDegrees)
-                {
-                    return Ok(new ValidateRoadResponse(false,
-                        $"Road turn is {overall:F1}°, which exceeds the {MaxManualUrbanRoadTurnDegrees}° maximum."));
-                }
+                return Ok(new ValidateRoadResponse(false, turnError));
             }
         }
 
