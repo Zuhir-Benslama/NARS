@@ -340,6 +340,82 @@ public static class GeometryHelper
     }
 
     /// <summary>
+    /// Returns why an urban road's turns break <paramref name="maxDegrees"/>, or
+    /// null when they do not. Three checks, all against the limit: a single
+    /// corner, the accumulated turn of every corner, and the overall
+    /// first-segment → last-segment direction change.
+    ///
+    /// The checks run on the path with repeated vertices removed. A zero-length
+    /// segment has no direction, so <see cref="ComputeTurnAngle"/> returns 0 for
+    /// both corners that touch it — a vertex repeated at a sharp corner (snapping
+    /// produces these when the same point is clicked twice) used to hide that
+    /// corner from every check and let a 90°+ road through. Reported point
+    /// numbers refer to the coordinates as sent (1-based).
+    /// </summary>
+    public static string? FindRoadTurnViolation(
+        IReadOnlyList<(double Lat, double Lng)> coordinates, double maxDegrees)
+    {
+        var points = new List<(double Lat, double Lng)>(coordinates.Count);
+        var originalIndex = new List<int>(coordinates.Count);
+        for (var i = 0; i < coordinates.Count; i++)
+        {
+            if (points.Count > 0 && IsSameMercatorPoint(points[^1], coordinates[i]))
+            {
+                continue;
+            }
+
+            points.Add(coordinates[i]);
+            originalIndex.Add(i);
+        }
+
+        if (points.Count < 3)
+        {
+            return null;
+        }
+
+        var totalTurn = 0.0;
+        for (var i = 0; i + 2 < points.Count; i++)
+        {
+            var angle = ComputeTurnAngle(
+                points[i].Lat, points[i].Lng,
+                points[i + 1].Lat, points[i + 1].Lng,
+                points[i + 2].Lat, points[i + 2].Lng);
+
+            if (angle >= maxDegrees)
+            {
+                return $"Road turn at point {originalIndex[i + 1] + 1} is {angle:F1}°, which exceeds the {maxDegrees}° maximum.";
+            }
+
+            totalTurn += angle;
+        }
+
+        // Gentle corners can accumulate to a total turn of the maximum or more
+        // even when no single corner stays above it.
+        if (totalTurn >= maxDegrees)
+        {
+            return $"Road turns {totalTurn:F1}° in total, which exceeds the {maxDegrees}° maximum.";
+        }
+
+        var overall = ComputeOverallTurnAngle(points[0], points[1], points[^2], points[^1]);
+        if (overall >= maxDegrees)
+        {
+            return $"Road turn is {overall:F1}°, which exceeds the {maxDegrees}° maximum.";
+        }
+
+        return null;
+    }
+
+    private static bool IsSameMercatorPoint((double Lat, double Lng) a, (double Lat, double Lng) b)
+    {
+        var (ax, ay) = ToMercator(a.Lat, a.Lng);
+        var (bx, by) = ToMercator(b.Lat, b.Lng);
+        var dx = ax - bx;
+        var dy = ay - by;
+        // Same threshold ComputeTurnAngle uses to call a segment degenerate.
+        return Math.Sqrt(dx * dx + dy * dy) < 1e-12;
+    }
+
+    /// <summary>
     /// Upper bound for entrance numbers. Preserves parity: odd numbers for left
     /// side, even for right. Beyond this limit, the opposite parity series would
     /// collide if numbers wrapped around.

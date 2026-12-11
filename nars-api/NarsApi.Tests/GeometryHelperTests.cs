@@ -347,4 +347,56 @@ public class GeometryHelperTests
 
         Assert.InRange(distance, 100, 120);
     }
+
+    // A 95° left corner followed by a 10° right one: the overall direction
+    // change is only 85°, so the corner check is what has to catch it.
+    private static readonly (double Lat, double Lng)[] SharpThenGentle =
+    [
+        (36, 7), (36, 7.01), (36.007967, 7.009128), (36.015957, 7.009985),
+    ];
+
+    [Fact]
+    public void FindRoadTurnViolation_SharpCorner_IsRejected()
+    {
+        var error = GeometryHelper.FindRoadTurnViolation(SharpThenGentle, 90);
+
+        Assert.NotNull(error);
+        Assert.StartsWith("Road turn at point 2 ", error);
+    }
+
+    [Fact]
+    public void FindRoadTurnViolation_RepeatedVertexAtSharpCorner_IsStillRejected()
+    {
+        (double Lat, double Lng)[] repeated =
+            [SharpThenGentle[0], SharpThenGentle[1], SharpThenGentle[1], SharpThenGentle[2], SharpThenGentle[3]];
+
+        var error = GeometryHelper.FindRoadTurnViolation(repeated, 90);
+
+        Assert.NotNull(error);
+        Assert.StartsWith("Road turn at point 2 ", error);
+    }
+
+    [Fact]
+    public void FindRoadTurnViolation_RepeatedVerticesAtGentleCorners_AccumulationIsStillRejected()
+    {
+        // Two opposite 60° corners: the overall direction is unchanged, but the
+        // road turns 120° in total. Each corner vertex is repeated.
+        (double Lat, double Lng)[] accumulated =
+        [
+            (0, 0), (0, 0.3), (0, 0.3), (0.259807, 0.45), (0.259807, 0.45), (0.259807, 0.75),
+        ];
+
+        var error = GeometryHelper.FindRoadTurnViolation(accumulated, 90);
+
+        Assert.NotNull(error);
+        Assert.StartsWith("Road turns ", error);
+    }
+
+    [Fact]
+    public void FindRoadTurnViolation_StraightRoadWithRepeatedVertices_IsAllowed()
+    {
+        (double Lat, double Lng)[] straight = [(36, 7), (36, 7.1), (36, 7.1), (36, 7.2), (36, 7.2)];
+
+        Assert.Null(GeometryHelper.FindRoadTurnViolation(straight, 90));
+    }
 }
