@@ -373,17 +373,34 @@ public static class GeometryHelper
             return null;
         }
 
-        var totalTurn = 0.0;
-        for (var i = 0; i + 2 < points.Count; i++)
+        // Closed rings (a road saved from a polygon) are treated cyclically so the
+        // corner at the shared start/end vertex is checked too. A gentle closure
+        // corner can push the accumulated turn over the limit even when the linear
+        // corners and the overall direction change each stay under it.
+        var closed = points.Count > 3 && IsSameMercatorPoint(points[0], points[^1]);
+        var ring = closed ? points.GetRange(0, points.Count - 1) : points;
+        var ringOriginalIndex = closed ? originalIndex.GetRange(0, originalIndex.Count - 1) : originalIndex;
+        var count = ring.Count;
+        if (count < 3)
         {
+            return null;
+        }
+
+        var totalTurn = 0.0;
+        var cornerCount = closed ? count : count - 2;
+        for (var k = 0; k < cornerCount; k++)
+        {
+            var i0 = k % count;
+            var i1 = (k + 1) % count;
+            var i2 = (k + 2) % count;
             var angle = ComputeTurnAngle(
-                points[i].Lat, points[i].Lng,
-                points[i + 1].Lat, points[i + 1].Lng,
-                points[i + 2].Lat, points[i + 2].Lng);
+                ring[i0].Lat, ring[i0].Lng,
+                ring[i1].Lat, ring[i1].Lng,
+                ring[i2].Lat, ring[i2].Lng);
 
             if (angle >= maxDegrees)
             {
-                return $"Road turn at point {originalIndex[i + 1] + 1} is {angle:F1}°, which exceeds the {maxDegrees}° maximum.";
+                return $"Road turn at point {ringOriginalIndex[i1] + 1} is {angle:F1}°, which exceeds the {maxDegrees}° maximum.";
             }
 
             totalTurn += angle;

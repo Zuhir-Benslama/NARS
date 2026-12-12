@@ -26,6 +26,7 @@ import {
   setEditModeActive,
 } from "../snapping/snapping"
 import { patchMarkerPointerSnap } from "../edit/edit-snap"
+import { roadLineCoordinates, roadTurnViolation } from "../../lib/road-turn"
 
 function draftGeometry(
   draftId: string,
@@ -153,6 +154,14 @@ export async function commitDraftEdit(): Promise<void> {
     showToast(t("map_geometry_save_failed"), "error")
     await cancelDraftEdit()
     return
+  }
+
+  if (draft.featureType === "road" && geometry) {
+    const coords = roadLineCoordinates(geometry)
+    if (roadTurnViolation(coords, null)) {
+      showToast(t("map_road_turn_too_sharp"), "error")
+      return
+    }
   }
 
   try {

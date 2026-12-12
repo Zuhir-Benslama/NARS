@@ -225,6 +225,33 @@ function checkRoadPlacement(
 }
 
 /**
+ * Urban roads must not turn 90° or more (per corner, accumulated, or overall).
+ * A road drawn inside a main/secondary urban area cannot be a dispersed type,
+ * so the cap applies before the info menu opens. Roads outside urban areas may
+ * be dispersed (free turns) and are validated after type selection instead.
+ */
+function checkRoadTurnAngleBeforeModal(
+  geometry: GeoJSON.Geometry,
+  drawingPhase: (typeof PHASES)[number],
+): boolean {
+  if (drawingPhase.key !== "roads") return true
+  const coords = roadLineCoordinates(geometry)
+  const areas = useLayerStore().$state.areas ?? []
+  const inUrbanArea = coords.some(
+    ({ lat, lng }) =>
+      typeof lat === "number" &&
+      typeof lng === "number" &&
+      pointInMainSecondaryUrbanArea({ lat, lng }, areas),
+  )
+  if (!inUrbanArea) return true
+  if (roadTurnViolation(coords, null)) {
+    showToast(t("map_road_turn_too_sharp"), "error")
+    return false
+  }
+  return true
+}
+
+/**
  * Urban road types must not turn 90° or more. Dispersed-settlement road types
  * (motorway/national/wilaya/communal) link sparse settlements across the
  * countryside, so they are allowed to turn freely — including over 90°.
@@ -434,6 +461,20 @@ export async function completeDrawingWithGeometry(
   if (!drawingPhase) return
 
   if (!validateGeometry(geometry, drawingPhase, geomanFeatureData)) return
+
+  // Urban roads (inside main/secondary urban areas) cannot be dispersed types,
+  // so the 90° turn cap applies regardless of the type picked in the info menu.
+  // Reject before opening the modal to avoid the confusing "menu then error" flow.
+  if (!checkRoadTurnAngleBeforeModal(geometry, drawingPhase)) {
+    deleteGeomanFeature(geomanFeatureData)
+    void buildDrawControl({
+      key: drawingPhase.key,
+      drawType: drawingPhase.drawType,
+      color: drawingPhase.color,
+    })
+    repatchMarker()
+    return
+  }
 
   const featureId = crypto.randomUUID()
   const gm = getCtx().geoman

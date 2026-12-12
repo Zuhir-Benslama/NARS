@@ -225,15 +225,14 @@ public class RoadGenerationUnitTests
     }
 
     [Fact]
-    public async Task Generate_TurnAngleUpTo135Degrees_Accepted()
+    public async Task Generate_TurnAngleOver90_RejectedEvenWhenConfiguredHigher()
     {
         var (db, factory) = CreateInMemoryDbPair("RoadGenTurnAngle135");
         await using (db)
         {
             await SeedAdminLocationsAsync(db);
-            // Three vertices making an ~126° turn: sharper than the old 90°
-            // limit but under the relaxed 135° one — a gentle deflection like a
-            // small intersection kink must survive the rules.
+            // Three vertices making an ~126° turn: above the hard 90° urban road
+            // cap. A higher configured limit must not relax the urban guard.
             var (userId, draftId) = await SeedCommuneAsync(
                 db, LineGeoJson((2.9510, 36.7160), (2.9525, 36.7175), (2.9530, 36.7160)));
             await AddUrbanAreaAsync(db, userId);
@@ -243,10 +242,9 @@ public class RoadGenerationUnitTests
             var summary = await svc.GenerateAsync(
                 UserRole, CommuneId100, null, null, userId, CommuneId100, [draftId], default);
 
-            var road = Assert.Single(summary.Created);
-            Assert.Equal(0, summary.Dropped);
-            Assert.Equal(3, road.Data["coordinates"]!.AsArray().Count);
-            Assert.Equal(AiDraftFeature.StatusAccepted, await DraftStatusAsync(factory, draftId));
+            Assert.Empty(summary.Created);
+            Assert.Equal(1, summary.Dropped);
+            Assert.Equal(AiDraftFeature.StatusPending, await DraftStatusAsync(factory, draftId));
         }
     }
 

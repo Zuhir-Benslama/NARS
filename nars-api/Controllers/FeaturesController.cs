@@ -394,6 +394,13 @@ public class FeaturesController(
             coords.Add((lat, lng));
         }
 
+        // If coordinates were present but none parsed, fail closed.
+        if (coords.Count < 2 && coordsEl.GetArrayLength() >= 2)
+        {
+            error = "Road coordinates are invalid.";
+            return false;
+        }
+
         error = GeometryHelper.FindRoadTurnViolation(coords, MaxManualUrbanRoadTurnDegrees);
         return error is null;
     }

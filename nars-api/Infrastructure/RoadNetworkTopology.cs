@@ -200,11 +200,11 @@ public static class RoadNetworkTopology
             return false;
         }
 
-        // A weld must not fold the road back on itself: the only vertices a weld
-        // touches are the end triples, so test exactly those two windows, the
-        // same honest scope the cadastre rule uses after endpoint snapping.
-        if (TripleTurnAngleExceeds(line, 0, validation.RoadTurnAngleDegrees)
-            || TripleTurnAngleExceeds(line, line.Count - 3, validation.RoadTurnAngleDegrees))
+        // A weld only moves an endpoint, but that can change the end corner,
+        // the accumulated turn, and the overall direction. Reuse the full road
+        // turn guard so a weld cannot produce a 90°+ urban-road turn.
+        var maxTurnDegrees = Math.Min(validation.RoadTurnAngleDegrees, GeometryHelper.MaxUrbanRoadTurnDegrees);
+        if (GeometryHelper.FindRoadTurnViolation(line, maxTurnDegrees) is not null)
         {
             return false;
         }
@@ -227,19 +227,6 @@ public static class RoadNetworkTopology
         return true;
     }
 
-    private static bool TripleTurnAngleExceeds(
-        IReadOnlyList<(double Lat, double Lng)> vertices, int i, double maxDegrees)
-    {
-        if (i < 0 || i + 2 >= vertices.Count)
-        {
-            return false;
-        }
-
-        var a = vertices[i];
-        var b = vertices[i + 1];
-        var c = vertices[i + 2];
-        return GeometryHelper.ComputeTurnAngle(a.Lat, a.Lng, b.Lat, b.Lng, c.Lat, c.Lng) >= maxDegrees;
-    }
 
     private static double LineLengthM(IReadOnlyList<(double Lat, double Lng)> vertices)
     {

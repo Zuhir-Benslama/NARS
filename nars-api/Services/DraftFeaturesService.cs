@@ -285,6 +285,15 @@ public class DraftFeaturesService(
             return new DraftReviewResult(DraftReviewStatus.InvalidGeometry);
         }
 
+        // Road drafts materialize as urban streets; reject edits that would
+        // save a 90°+ turn (per corner, accumulated, or overall).
+        if (draft.FeatureType == AiDraftFeature.TypeRoad
+            && (!DraftGeometry.TryGetLineCoordinates(geometryGeoJson, out var vertices)
+                || GeometryHelper.FindRoadTurnViolation(vertices, GeometryHelper.MaxUrbanRoadTurnDegrees) is not null))
+        {
+            return new DraftReviewResult(DraftReviewStatus.RulesNotMet);
+        }
+
         var entry = db.Entry(draft);
         entry.Property(f => f.GeometryGeoJson).CurrentValue = geometryGeoJson;
         await db.SaveChangesAsync(ct);

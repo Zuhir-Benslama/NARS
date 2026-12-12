@@ -122,7 +122,8 @@ public static class RoadPhaseRules
             return new RoadPhaseOutcome(RoadPhaseViolation.LowConfidence, vertices);
         }
 
-        if (VerticesTurnAngleExceeds(vertices, validation.RoadTurnAngleDegrees))
+        var maxTurnDegrees = Math.Min(validation.RoadTurnAngleDegrees, GeometryHelper.MaxUrbanRoadTurnDegrees);
+        if (VerticesTurnAngleExceeds(vertices, maxTurnDegrees))
         {
             return new RoadPhaseOutcome(RoadPhaseViolation.ExcessiveTurnAngle, vertices);
         }
@@ -157,12 +158,12 @@ public static class RoadPhaseRules
             }
 
             if (!IsWithinUrbanAreasM(result, urbanRings, rules.InsideToleranceMeters)
-                || PostSnapTurnAngleExceeds(result, validation.RoadTurnAngleDegrees))
+                || PostSnapTurnAngleExceeds(result, maxTurnDegrees))
             {
                 // A snap moved an endpoint outside an area edge or introduced an
                 // acute turn at the junction — reject the mutated line.
                 return new RoadPhaseOutcome(
-                    PostSnapTurnAngleExceeds(result, validation.RoadTurnAngleDegrees)
+                    PostSnapTurnAngleExceeds(result, maxTurnDegrees)
                         ? RoadPhaseViolation.ExcessiveTurnAngle
                         : RoadPhaseViolation.OutsideUrbanArea,
                     result);
@@ -383,51 +384,18 @@ public static class RoadPhaseRules
 
     private static bool VerticesTurnAngleExceeds(
         IReadOnlyList<(double Lat, double Lng)> vertices, double maxDegrees)
-    {
-        for (var i = 0; i + 2 < vertices.Count; i++)
-        {
-            var a = vertices[i];
-            var b = vertices[i + 1];
-            var c = vertices[i + 2];
-            var angle = GeometryHelper.ComputeTurnAngle(a.Lat, a.Lng, b.Lat, b.Lng, c.Lat, c.Lng);
-            if (angle >= maxDegrees)
-            {
-                return true;
-            }
-        }
-
-        return false;
-    }
+        => GeometryHelper.FindRoadTurnViolation(vertices, maxDegrees) is not null;
 
     /// <summary>
-    /// Turn-angle re-check after endpoint snapping. The pre-snap line already
-    /// passed <see cref="VerticesTurnAngleExceeds"/>; a snap only ever moves the
-    /// line's first and/or last vertex, so only the triples touching those ends
-    /// can newly exceed the limit. Re-testing the entire line would let a
-    /// legitimately straight fragment be rejected because the junction it snaps
-    /// into reads as an acute turn — the two end triples are the whole, honest
-    /// scope of the "did the snap introduce a U-turn" question. Returns true
-    /// when either end triple exceeds <paramref name="maxDegrees"/>.
+    /// Turn-angle re-check after endpoint snapping. Snapping only moves the
+    /// first/last vertex, so interior corner angles are unchanged, but the end
+    /// corner(s), accumulated turn, and overall direction can all change. Reuse
+    /// the full road-turn guard so a snap cannot introduce an accumulated/overall
+    /// violation that the pre-snap check did not see.
     /// </summary>
     private static bool PostSnapTurnAngleExceeds(
         IReadOnlyList<(double Lat, double Lng)> snapped, double maxDegrees)
-        => TripleTurnAngleExceeds(snapped, 0, maxDegrees)
-            || TripleTurnAngleExceeds(snapped, snapped.Count - 3, maxDegrees);
-
-    /// <summary>The turn angle at the (i+1)-th vertex exceeds <paramref name="maxDegrees"/>.</summary>
-    private static bool TripleTurnAngleExceeds(
-        IReadOnlyList<(double Lat, double Lng)> vertices, int i, double maxDegrees)
-    {
-        if (i < 0 || i + 2 >= vertices.Count)
-        {
-            return false;
-        }
-
-        var a = vertices[i];
-        var b = vertices[i + 1];
-        var c = vertices[i + 2];
-        return GeometryHelper.ComputeTurnAngle(a.Lat, a.Lng, b.Lat, b.Lng, c.Lat, c.Lng) >= maxDegrees;
-    }
+        => GeometryHelper.FindRoadTurnViolation(snapped, maxDegrees) is not null;
 
     private static bool IsWithinUrbanAreasM(
         IReadOnlyList<(double Lat, double Lng)> vertices,
