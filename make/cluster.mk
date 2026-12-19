@@ -225,10 +225,12 @@ cluster-create: ## Create the kind cluster with host-mounted postgis data (idemp
 		if echo "$$DATA_DIR" | grep -qv '^/'; then
 			DATA_DIR="$$(cd "$$DATA_DIR" && pwd)"
 		fi
-		GPU_DIR="$(GPU_DRIVER_DIR)"
-		if echo "$$GPU_DIR" | grep -qv '^/'; then
-			GPU_DIR="$$(cd "$$GPU_DIR" && pwd)"
-		fi
+		if [ "$(NARS_GPU)" = "1" ]; then
+			GPU_DIR="$(GPU_DRIVER_DIR)"
+			if echo "$$GPU_DIR" | grep -qv '^/'; then
+				GPU_DIR="$$(cd "$$GPU_DIR" && pwd)"
+			fi;
+		fi;
 		KIND_CFG=$$(mktemp /tmp/kind-$(CLUSTER_NAME)-XXXXXX.yaml);
 		trap 'rm -f "$$KIND_CFG"' EXIT;
 		{
@@ -249,17 +251,19 @@ cluster-create: ## Create the kind cluster with host-mounted postgis data (idemp
 			echo '    extraMounts:';
 			echo "      - hostPath: $$DATA_DIR";
 			echo '        containerPath: /mnt/nars/postgis';
-			# GPU mounts — the bare device nodes the CDI spec needs. NOTE:
-			# /dev/nvidia-caps (a DIRECTORY of device nodes) is deliberately
-			# excluded: under rootless Docker, Docker tries to mknod() the
-			# directory's devices into the node and fails. nvidia-caps only
-			# serves NVDEC/NV-CONTROL — irrelevant for torch inference.
-			echo "      - hostPath: $$GPU_DIR";
-			echo '        containerPath: /opt/nvidia/driver';
-			for dev in nvidiactl nvidia-modeset nvidia-uvm nvidia-uvm-tools nvidia0; do
-				echo "      - hostPath: /dev/$$dev";
-				echo "        containerPath: /dev/$$dev";
-			done
+			if [ "$(NARS_GPU)" = "1" ]; then
+				# GPU mounts — the bare device nodes the CDI spec needs. NOTE:
+				# /dev/nvidia-caps (a DIRECTORY of device nodes) is deliberately
+				# excluded: under rootless Docker, Docker tries to mknod() the
+				# directory's devices into the node and fails. nvidia-caps only
+				# serves NVDEC/NV-CONTROL — irrelevant for torch inference.
+				echo "      - hostPath: $$GPU_DIR";
+				echo '        containerPath: /opt/nvidia/driver';
+				for dev in nvidiactl nvidia-modeset nvidia-uvm nvidia-uvm-tools nvidia0; do
+					echo "      - hostPath: /dev/$$dev";
+					echo "        containerPath: /dev/$$dev";
+				done
+			fi
 		} > "$$KIND_CFG"
 		echo "→ Creating kind cluster '$(CLUSTER_NAME)'..."
 		$(KIND) create cluster --name "$(CLUSTER_NAME)" --config "$$KIND_CFG"
