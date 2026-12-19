@@ -9,6 +9,7 @@ import { useLayerStore } from "../../stores/layerStore"
 import { useSnapStore } from "../../stores/snapStore"
 import { DISPERSED_AREA_TYPE_KEYS } from "../../types/feature-types"
 import { PHASES, hidesDispersedSettlements } from "../../phases"
+import type { FeatureData } from "../../types"
 import type { LayerState } from "../../stores/layerStore"
 import type { TraceRingSource } from "./polygon-trace"
 
@@ -21,11 +22,11 @@ function resolveExclude(excludeId?: string | null): string | null {
   return excludeId ?? useSnapStore().snapExclude
 }
 
-function isSnapHiddenDispersedArea(phaseKey: string, entry: { data: any }): boolean {
+function isSnapHiddenDispersedArea(phaseKey: string, entry: { data: FeatureData }): boolean {
   if (phaseKey !== "areas") return false
   const currentPhaseKey = PHASES[useAppStore().currentPhase]?.key ?? ""
   if (!hidesDispersedSettlements(currentPhaseKey)) return false
-  const areaTypeKey = entry.data?.areaTypeKey
+  const areaTypeKey = entry.data.areaTypeKey
   return typeof areaTypeKey === "string" && DISPERSED_AREA_TYPE_KEYS.has(areaTypeKey)
 }
 
