@@ -4,8 +4,11 @@
 // snapExclude managed by snapping.ts.
 
 import { getCtx } from "../core/state"
+import { useAppStore } from "../../stores/appStore"
 import { useLayerStore } from "../../stores/layerStore"
 import { useSnapStore } from "../../stores/snapStore"
+import { DISPERSED_AREA_TYPE_KEYS } from "../../types/feature-types"
+import { PHASES, hidesDispersedSettlements } from "../../phases"
 import type { LayerState } from "../../stores/layerStore"
 import type { TraceRingSource } from "./polygon-trace"
 
@@ -16,6 +19,14 @@ export function setSnapSourceExclude(id: string | null): void {
 
 function resolveExclude(excludeId?: string | null): string | null {
   return excludeId ?? useSnapStore().snapExclude
+}
+
+function isSnapHiddenDispersedArea(phaseKey: string, entry: { data: any }): boolean {
+  if (phaseKey !== "areas") return false
+  const currentPhaseKey = PHASES[useAppStore().currentPhase]?.key ?? ""
+  if (!hidesDispersedSettlements(currentPhaseKey)) return false
+  const areaTypeKey = entry.data?.areaTypeKey
+  return typeof areaTypeKey === "string" && DISPERSED_AREA_TYPE_KEYS.has(areaTypeKey)
 }
 
 /** Commune boundary rings, tagged with synthetic ids for boundary tracing. */
@@ -74,6 +85,7 @@ export function getSnapRings(
     for (const entry of entries) {
       if (entry.id === exclude) continue
       if (entry.type !== "polygon") continue
+      if (isSnapHiddenDispersedArea(key, entry)) continue
       const coords = entry.data.coordinates
       if (!coords || coords.length < 3) continue
       rings.push(coords)
@@ -104,6 +116,7 @@ export function getTraceRings(phaseKeys: string[], excludeId?: string | null): T
     for (const entry of entries) {
       if (entry.id === exclude) continue
       if (entry.type !== "polygon") continue
+      if (isSnapHiddenDispersedArea(key, entry)) continue
       const coords = entry.data.coordinates
       if (!coords || coords.length < 3) continue
       sources.push({ id: String(entry.id), ring: coords })

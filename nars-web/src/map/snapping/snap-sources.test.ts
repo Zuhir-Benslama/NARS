@@ -216,6 +216,65 @@ describe("getSnapRings", () => {
     expect(result).toHaveLength(1)
     expect(result[0][0]).toEqual({ lat: 36.0, lng: 127.0 })
   })
+
+  it("skips dispersed settlement rings when the current phase hides them", async () => {
+    const { useAppStore } = await import("../../stores/appStore")
+    const { PHASES } = await import("../../phases")
+    useAppStore().setCurrentPhase(PHASES.findIndex((p) => p.key === "roads"))
+
+    addPoly("areas", "urban", [
+      { lat: 0, lng: 0 },
+      { lat: 1, lng: 0 },
+      { lat: 0, lng: 1 },
+    ])
+    useLayerStore().addFeature("areas", {
+      id: "dispersed",
+      dbId: "dispersed",
+      type: "polygon",
+      data: {
+        type: "areas",
+        label: "Hamlet",
+        areaTypeKey: "hamlet",
+        coordinates: [
+          { lat: 10, lng: 10 },
+          { lat: 11, lng: 10 },
+          { lat: 10, lng: 11 },
+        ],
+      },
+    } as any)
+
+    const result = mod.getSnapRings(["areas"])
+
+    expect(result).toHaveLength(1)
+    expect(result[0][0]).toEqual({ lat: 0, lng: 0 })
+  })
+
+  it("keeps dispersed settlement rings when the current phase shows them", async () => {
+    const { useAppStore } = await import("../../stores/appStore")
+    const { PHASES } = await import("../../phases")
+    useAppStore().setCurrentPhase(PHASES.findIndex((p) => p.key === "areas"))
+
+    useLayerStore().addFeature("areas", {
+      id: "dispersed",
+      dbId: "dispersed",
+      type: "polygon",
+      data: {
+        type: "areas",
+        label: "Hamlet",
+        areaTypeKey: "hamlet",
+        coordinates: [
+          { lat: 10, lng: 10 },
+          { lat: 11, lng: 10 },
+          { lat: 10, lng: 11 },
+        ],
+      },
+    } as any)
+
+    const result = mod.getSnapRings(["areas"])
+
+    expect(result).toHaveLength(1)
+    expect(result[0][0]).toEqual({ lat: 10, lng: 10 })
+  })
 })
 
 describe("getTraceRings", () => {

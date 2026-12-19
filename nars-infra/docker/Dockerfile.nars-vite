@@ -4,7 +4,12 @@
 FROM node:22-alpine@sha256:16e22a550f3863206a3f701448c45f7912c6896a62de43add43bb9c86130c3e2 AS build
 WORKDIR /app
 COPY nars-web/package.json nars-web/package-lock.json ./
-RUN npm ci --ignore-scripts
+# npm ci can be flaky on slow/unstable links; retry with longer timeouts.
+RUN npm config set fetch-retries 5 \
+ && npm config set fetch-retry-mintimeout 20000 \
+ && npm config set fetch-retry-maxtimeout 120000 \
+ && npm config set fetch-timeout 300000 \
+ && npm ci --ignore-scripts
 COPY nars-web/ .
 # VITE_TILE_SATELLITE mirrors the Esri default in src/config/index.ts (a `??`
 # fallback there means an EMPTY build-arg would override it, not fall through —

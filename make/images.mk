@@ -195,11 +195,21 @@ images-load: _warn-latest-tag _guard-kind-staging-space ## Load locally built Do
 # the running pods agree.
 .PHONY: frontend-update
 frontend-update: _warn-latest-tag _guard-kind-staging-space ## Rebuild nars-vite + sync nars-api/wwwroot, load, rollout restart, verify bundle sync
-	@echo "→ Rebuilding nars-web and syncing nars-api/wwwroot..."
+	@echo "→ Rebuilding nars-web (typecheck + local build)..."
 	@(cd nars-web && npm run build:deploy)
 	@rm -f "$(IMAGES_HASH_DIR)/nars-vite.guard" "$(IMAGES_HASH_DIR)/nars-api.guard"
 	@docker builder prune -f >/dev/null 2>&1 || true
 	@$(SUBMAKE) _build-nars-vite
+	@echo "→ Syncing nars-api/wwwroot from built nars-vite image (single bundle source)..."
+	@cid=$$(docker create "$(DOCKER_ORG)/nars-vite:"$(IMAGE_TAG_Q)); \
+		tmp=$$(mktemp -d); \
+		cleanup() { docker rm -v "$$cid" >/dev/null 2>&1 || true; rm -rf "$$tmp"; }; trap cleanup EXIT; \
+		docker cp "$$cid":/usr/share/nginx/html/index.html "$$tmp/index.html"; \
+		rm -rf "$$tmp/assets" && docker cp "$$cid":/usr/share/nginx/html/assets "$$tmp/assets"; \
+		rm -rf nars-api/wwwroot/assets && mkdir -p nars-api/wwwroot/assets; \
+		cp -r "$$tmp/assets/." nars-api/wwwroot/assets/; \
+		cp "$$tmp/index.html" nars-api/wwwroot/index.html; \
+		cleanup; trap - EXIT
 	@$(SUBMAKE) _build-nars-api
 	@$(KIND_TMPDIR_MKDIR) && $(KIND_TMPDIR_EXPORT) $(KIND) load docker-image "$(DOCKER_ORG)/nars-vite:"$(IMAGE_TAG_Q) --name "$(CLUSTER_NAME)"
 	@$(KIND_TMPDIR_MKDIR) && $(KIND_TMPDIR_EXPORT) $(KIND) load docker-image "$(DOCKER_ORG)/nars-api:"$(IMAGE_TAG_Q) --name "$(CLUSTER_NAME)"
