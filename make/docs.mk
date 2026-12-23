@@ -88,11 +88,27 @@ DOCS_TEX_IMAGE_TAG ?= 0.1.0
 # owner of the build command while letting CI tune caching.
 DOCS_TEX_DOCKER_BUILD_ARGS ?=
 
+# CI runs docs-tex-lint on EVERY push. Rebuilding this image from the Dockerfile
+# each time runs `tlmgr` against an external CTAN mirror (tlpkg/texlive.tlpdb is
+# ~18 MB) and fails intermittently when that mirror or tlnet is unavailable —
+# unrelated to the .tex report itself. Since the Dockerfile is the only input
+# to the image, guard the rebuild with the same content-stamp mechanism as
+# make/images.mk: unchanged Dockerfile → use the digest-pinned released
+# TEX_IMAGE (all packages already baked in), no network-dependent tlmgr in CI.
+# Editing Dockerfile.nars-docs-tex still triggers a fresh build (exercising the
+# new base/tlmgr layer), after which the new image must be pushed and TEX_IMAGE
+# re-pinned in the root Makefile.
 .PHONY: docs-tex-image
-docs-tex-image: ## Build $(DOCKER_ORG)/nars-docs-tex:$(DOCS_TEX_IMAGE_TAG) (see nars-infra/docker/Dockerfile.nars-docs-tex)
-	@docker build $(DOCS_TEX_DOCKER_BUILD_ARGS) \
-		-f "$(DOCKER_DIR)/Dockerfile.nars-docs-tex" \
-		-t "$(DOCKER_ORG)/nars-docs-tex:$(DOCS_TEX_IMAGE_TAG)" .
+docs-tex-image: _ensure-images-hash-dir ## Build $(DOCKER_ORG)/nars-docs-tex:$(DOCS_TEX_IMAGE_TAG) when the Dockerfile changed; otherwise use pinned TEX_IMAGE
+	@st="$(IMAGES_HASH_DIR)/nars-docs-tex.guard"; \
+	if make/scripts/__image_guard "$$st" 'nars-infra/docker/Dockerfile.nars-docs-tex' \
+		&& docker image inspect "$(TEX_IMAGE)" >/dev/null 2>&1; then \
+		echo "  → skipping docs-tex-image: Dockerfile unchanged (using pinned $(TEX_IMAGE))"; \
+	else \
+		docker build $(DOCS_TEX_DOCKER_BUILD_ARGS) \
+			-f "$(DOCKER_DIR)/Dockerfile.nars-docs-tex" \
+			-t "$(DOCKER_ORG)/nars-docs-tex:$(DOCS_TEX_IMAGE_TAG)" .; \
+	fi
 
 .PHONY: docs-tex-pdf
 docs-tex-pdf: ## Regenerate docs/pdf/nars_documentation.pdf from docs/nars_documentation.tex (pdflatex, two passes)
@@ -119,14 +135,12 @@ docs-tex-pdf: ## Regenerate docs/pdf/nars_documentation.pdf from docs/nars_docum
 # relative \includegraphics/\input keep their paths; build artifacts land in a
 # host temp dir (kept on failure for the log).
 #
-# The compile image is a PREREQUISITE (docs-tex-image): CI and local lint both
-# compile the report inside the image built from the CURRENT Dockerfile, so a
-# base/tlmgr change (tlnet rolls forward between releases) is exercised against
-# the real report instead of a stale pushed pin. TEX_IMAGE (root Makefile)
-# remains the released image for consumers and is used here only as a safety
-# net if the fresh build somehow isn't present.
+# The compile image is a PREREQUISITE (docs-tex-image): rebuilt from the
+# CURRENT Dockerfile only when that Dockerfile changed; otherwise the
+# digest-pinned released TEX_IMAGE (all packages baked in) proves the report
+# compiles without hitting tlmgr/CTAN on every push (see docs-tex-image above).
 .PHONY: docs-tex-lint
-docs-tex-lint: docs-tex-image ## CI gate: prove docs/nars_documentation.tex compiles (2 passes, freshly built texlive image)
+docs-tex-lint: docs-tex-image ## CI gate: prove docs/nars_documentation.tex compiles (2 passes in the current/pinned texlive image)
 	@command -v docker >/dev/null 2>&1 || { echo "✖ docs-tex-lint needs docker"; exit 1; }
 	@TEX_RUN_IMAGE="$(DOCKER_ORG)/nars-docs-tex:$(DOCS_TEX_IMAGE_TAG)";
 	if ! docker image inspect "$$TEX_RUN_IMAGE" >/dev/null 2>&1; then

@@ -27,28 +27,37 @@ FROM texlive/texlive:latest-small@sha256:ed19d0b6014018f182949fe1239829ad3efb91e
 # `option repository` call below, so the build fails before installing
 # anything. Self-updating the manager against the same verified mirror is the
 # documented remedy and is what makes this layer survive a tlnet format bump.
-RUN tlmgr option repository https://mirrors.tuna.tsinghua.edu.cn/CTAN/systems/texlive/tlnet \
-    && tlmgr update --self \
-    && tlmgr install \
-	babel \
-	geometry \
-	amsfonts \
-	mathtools \
-	algorithmicx \
-	algorithms \
-	booktabs \
-	multirow \
-	graphics \
-	float \
-	xcolor \
-	listings \
-	enumitem \
-	caption \
-	hyperref \
-	cleveref \
-	pgf \
-	pgfplots \
-    && tlmgr path add
+# Retry the mirror transaction a few times: tlpkg/texlive.tlpdb is ~18 MB and
+# fetched fresh from an external CTAN mirror on each rebuild, so a transient
+# mirror/network hiccup must not fail the build permanently.
+RUN for attempt in 1 2 3; do \
+        if tlmgr option repository https://mirrors.tuna.tsinghua.edu.cn/CTAN/systems/texlive/tlnet \
+            && tlmgr update --self \
+            && tlmgr install \
+                babel \
+                geometry \
+                amsfonts \
+                mathtools \
+                algorithmicx \
+                algorithms \
+                booktabs \
+                multirow \
+                graphics \
+                float \
+                xcolor \
+                listings \
+                enumitem \
+                caption \
+                hyperref \
+                cleveref \
+                pgf \
+                pgfplots \
+            && tlmgr path add; then \
+            break; \
+        fi; \
+        if [ "$attempt" = 3 ]; then exit 1; fi; \
+        echo "tlmgr failed (attempt $attempt/3), retrying..."; \
+    done
 
 # Build-time self-test: fail the build if a fresh image cannot typeset the
 # exact package soup the report pulls in (catches a missing/renamed package
