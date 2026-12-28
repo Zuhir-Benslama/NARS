@@ -3,6 +3,7 @@
 // the feature store with a single setData call for performance.
 
 import { apiFetch } from "../../api"
+import { pointInRing as pointInRingShared } from "../../lib/geo/point-in-ring"
 import { PHASES, getApiLayerToPhase } from "../../phases"
 import { useAppStore } from "../../stores/appStore"
 import { useLayerStore, LAYER_KEYS } from "../../stores/layerStore"
@@ -350,17 +351,7 @@ function inferNamingPanelSource(
 }
 
 function pointInRing(pt: [number, number], ring: [number, number][]): boolean {
-  let inside = false
-  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
-    const xi = ring[i][0],
-      yi = ring[i][1]
-    const xj = ring[j][0],
-      yj = ring[j][1]
-    const intersect =
-      yi > pt[1] !== yj > pt[1] && pt[0] < ((xj - xi) * (pt[1] - yi)) / (yj - yi || 1e-12) + xi
-    if (intersect) inside = !inside
-  }
-  return inside
+  return pointInRingShared(pt, ring)
 }
 
 function distPointToSegmentMeters(

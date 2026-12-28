@@ -1,12 +1,18 @@
 // ─── ROADS PLACEMENT RULES ────────────────────────────────────────────────────
 // Urban road types (boulevard, avenue, street, …) may only be drawn inside a
 // main or secondary urban area. The dispersed road types (motorway, national,
-// wilaya, communal) may only be drawn outside those areas. The modal's option
-// list and the draw-time placement check both derive from these predicates so
-// the UI and the validation can never disagree.
+// wilaya, communal) may only be drawn outside those areas.
+//
+// Roads frequently start on the urban settlement boundary (snapped to an
+// existing urban road end). A boundary vertex alone must NOT decide the road
+// type: a road going from the boundary INTO the settlement is urban, while one
+// going from the boundary OUTSIDE is dispersed. Classification therefore uses
+// the road's interior vertices and ignores boundary/edge-snapped start points.
 
 import type { FeatureData, LatLng } from "../types"
 import { MAIN_SECONDARY_URBAN_AREA_TYPE_KEYS } from "../types/feature-types"
+import { isDispersedRoadType } from "./road-turn"
+import { pointInRing as pointInRingShared, pointOnRingEdge } from "./geo/point-in-ring"
 
 interface PlacementFeature {
   data: FeatureData
@@ -15,41 +21,92 @@ interface PlacementFeature {
 }
 
 function pointInRing(point: LatLng, ring: readonly LatLng[]): boolean {
-  if (ring.length < 3) return false
-  let inside = false
-  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
-    const yi = ring[i].lat
-    const yj = ring[j].lat
-    if (yi > point.lat !== yj > point.lat) {
-      const edgeLng =
-        ring[i].lng + ((ring[j].lng - ring[i].lng) * (point.lat - yi)) / (ring[j].lat - yi)
-      if (point.lng < edgeLng) inside = !inside
-    }
-  }
-  return inside
+  return pointInRingShared(point, ring)
 }
 
-/** True when the point lies inside a main (central) or secondary urban area. */
+export type UrbanAreaRelation = "inside" | "boundary" | "outside"
+
+/** Position of a point relative to main/secondary urban areas (Mercator-aware). */
+export function urbanAreaRelation(
+  point: Partial<LatLng> | null | undefined,
+  areas: readonly PlacementFeature[],
+): UrbanAreaRelation {
+  const lat = point?.lat
+  const lng = point?.lng
+  if (typeof lat !== "number" || typeof lng !== "number") return "outside"
+  if (!Number.isFinite(lat) || !Number.isFinite(lng)) return "outside"
+
+  const p = { lat, lng }
+  let onBoundary = false
+  for (const area of areas) {
+    if (!MAIN_SECONDARY_URBAN_AREA_TYPE_KEYS.has(area.data.areaTypeKey ?? "")) continue
+    const ring = (area.data.coordinates ?? []) as LatLng[]
+    // Edge check must run first: pointInRing is edge-inclusive.
+    if (pointOnRingEdge(p, ring)) {
+      onBoundary = true
+      continue
+    }
+    if (pointInRing(p, ring)) return "inside"
+  }
+  return onBoundary ? "boundary" : "outside"
+}
+
+/** True when the point lies inside or on the edge of a main/secondary urban area. */
 export function pointInMainSecondaryUrbanArea(
   point: Partial<LatLng> | null | undefined,
   areas: readonly PlacementFeature[],
 ): boolean {
-  const lat = point?.lat
-  const lng = point?.lng
-  if (typeof lat !== "number" || typeof lng !== "number") return false
-  if (!Number.isFinite(lat) || !Number.isFinite(lng)) return false
+  return urbanAreaRelation(point, areas) !== "outside"
+}
 
-  const p = { lat, lng }
-  return areas.some(
-    (area) =>
-      MAIN_SECONDARY_URBAN_AREA_TYPE_KEYS.has(area.data.areaTypeKey ?? "") &&
-      pointInRing(p, (area.data.coordinates ?? []) as LatLng[]),
-  )
+export type RoadLocation = "urban" | "dispersed" | "boundary" | "mixed"
+
+/**
+ * Classify a drawn road by which side of the urban settlement boundary its
+ * interior lies on. Boundary-snapped points (start/end or a road following the
+ * border) are ignored when deciding the side:
+ *  - boundary start → inside: "urban"
+ *  - boundary start → outside: "dispersed"
+ *  - vertices on both sides: "mixed" (placement must reject it)
+ *  - only boundary vertices: "boundary" (ambiguous, either type allowed)
+ */
+export function classifyRoadLocation(
+  coords: readonly (Partial<LatLng> | null | undefined)[],
+  areas: readonly PlacementFeature[],
+): RoadLocation {
+  let hasInside = false
+  let hasOutside = false
+  for (const point of coords) {
+    const relation = urbanAreaRelation(point, areas)
+    if (relation === "inside") hasInside = true
+    else if (relation === "outside") hasOutside = true
+  }
+  if (hasInside && hasOutside) return "mixed"
+  if (hasInside) return "urban"
+  if (hasOutside) return "dispersed"
+  return "boundary"
+}
+
+export type RoadPlacementError = "outside_urban_area" | "inside_urban_area"
+
+/** Validate that a road's location agrees with its selected road type. */
+export function classifyRoadGeometry(
+  coords: readonly (Partial<LatLng> | null | undefined)[],
+  roadTypeKey: string | undefined,
+  areas: readonly PlacementFeature[],
+): RoadPlacementError | null {
+  const dispersed = isDispersedRoadType(roadTypeKey)
+  const location = classifyRoadLocation(coords, areas)
+  if (location === "boundary") return null
+  if (dispersed && (location === "urban" || location === "mixed")) return "inside_urban_area"
+  if (!dispersed && (location === "dispersed" || location === "mixed")) return "outside_urban_area"
+  return null
 }
 
 /**
- * Location bucket for a road, based on its first valid vertex. Used to seed the
- * modal's road-type list; the draw-time check re-tests every vertex.
+ * Location bucket for a road, based on its first valid vertex. Used when
+ * editing an existing road to seed the modal's road-type list; draw-time
+ * classification uses the full geometry instead.
  */
 export function firstRoadPointInUrbanArea(
   points: readonly (Partial<LatLng> | null | undefined)[] | null | undefined,

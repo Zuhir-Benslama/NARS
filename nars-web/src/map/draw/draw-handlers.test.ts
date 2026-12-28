@@ -338,7 +338,7 @@ describe("onContextMenu", () => {
     await nextTick()
     expect(mockClearEdgeVisibilityPoll).toHaveBeenCalled()
     expect(ctx.geoman.disableDraw).toHaveBeenCalled()
-    expect(mockBuildDrawControl).toHaveBeenCalled()
+    await vi.waitFor(() => expect(mockBuildDrawControl).toHaveBeenCalled())
     expect(mockRepatchMarker).toHaveBeenCalled()
   })
 
@@ -469,7 +469,7 @@ describe("onKeyDown", () => {
     fireKey("Escape")
     await nextTick()
     expect(ctx.geoman.disableDraw).toHaveBeenCalled()
-    expect(mockBuildDrawControl).toHaveBeenCalled()
+    await vi.waitFor(() => expect(mockBuildDrawControl).toHaveBeenCalled())
     expect(mockRepatchMarker).toHaveBeenCalled()
   })
 

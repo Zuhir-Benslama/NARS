@@ -23,6 +23,7 @@ import type { MaplibreFeature } from "./core/state"
 import { tryGetCtx } from "./core/state"
 import { saveToDatabase } from "./features/feature-persistence"
 import { numberOneRoad, type NumberingResult } from "./house-numbering"
+import { pointInRing as pointInRingShared } from "../lib/geo/point-in-ring"
 
 const DEFAULT_OUTSIDE_BAND_M = 100
 const METERS_PER_DEGREE = 111_320
@@ -64,18 +65,7 @@ function haversineM(a: LatLng, b: LatLng): number {
 }
 
 function pointInPolygon(point: LatLng, ring: LatLng[]): boolean {
-  if (ring.length < 3) return false
-  let inside = false
-  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
-    const yi = ring[i].lat
-    const yj = ring[j].lat
-    if (yi > point.lat !== yj > point.lat) {
-      const edgeLng =
-        ring[i].lng + ((ring[j].lng - ring[i].lng) * (point.lat - yi)) / (ring[j].lat - ring[i].lat)
-      if (point.lng < edgeLng) inside = !inside
-    }
-  }
-  return inside
+  return pointInRingShared(point, ring)
 }
 
 function distanceToRingM(point: LatLng, ring: LatLng[]): number {

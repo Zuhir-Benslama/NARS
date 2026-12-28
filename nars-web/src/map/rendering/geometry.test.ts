@@ -395,6 +395,11 @@ describe("geometry", () => {
       expect(mockMap.fitBounds).toHaveBeenCalledTimes(1)
       expect(pointInMunicipalLimit(36.7, 3.15)).toBe(true)
       expect(pointInMunicipalLimit(0, 0)).toBe(false)
+      // A point on the border (snapping can land exactly on the commune boundary)
+      // must be treated as inside, not rejected as outside.
+      expect(pointInMunicipalLimit(36.6, 3.15)).toBe(true) // on south edge
+      expect(pointInMunicipalLimit(36.7, 3.1)).toBe(true) // on west edge
+      expect(pointInMunicipalLimit(36.6, 3.1)).toBe(true) // corner vertex
     })
 
     it("loads a MultiPolygon boundary", async () => {

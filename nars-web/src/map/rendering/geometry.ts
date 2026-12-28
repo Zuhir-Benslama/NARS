@@ -7,6 +7,7 @@ import { apiFetch } from "../../api"
 import { GEOMETRY_CONFIG } from "../../config"
 import { debugError } from "../../utils/debug"
 import { useAppStore } from "../../stores/appStore"
+import { pointInRing as pointInRingShared } from "../../lib/geo/point-in-ring"
 import * as maplibregl from "maplibre-gl"
 
 // ─── MUNICIPALITY BOUNDARY ────────────────────────────────────────────────────
@@ -29,20 +30,9 @@ export function resetGeometryState(): void {
 }
 
 function pointInRing(lat: number, lng: number, ring: number[][]): boolean {
-  let inside = false
-  // GeoJSON LinearRings store coordinates as [lng, lat]. The point and the ring
-  // vertices must use the same axis order, otherwise the even-odd test runs
-  // against a transposed polygon and reports interior points as outside.
-  const x = lng,
-    y = lat
-  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
-    const xi = ring[i][0],
-      yi = ring[i][1]
-    const xj = ring[j][0],
-      yj = ring[j][1]
-    if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) inside = !inside
-  }
-  return inside
+  // GeoJSON LinearRings store coordinates as [lng, lat]. Shared primitive is
+  // Mercator-aware and boundary-inclusive (snapped border points must count as inside).
+  return pointInRingShared([lng, lat], ring as [number, number][])
 }
 
 export function pointInMunicipalLimit(lat: number, lng: number): boolean {

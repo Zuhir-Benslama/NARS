@@ -6,7 +6,7 @@ import { useAppStore } from "../../stores/appStore"
 import { useModalStore } from "../../stores/modalStore"
 import { useSelectionStore } from "../../stores/selectionStore"
 import { debugError } from "../../utils/debug"
-import { repatchMarker } from "./draw-state"
+import { cancelActiveDraw } from "./draw-cleanup"
 import type { GeomanCreateEvent, ActionInstances } from "../core/geoman-types"
 
 const POINT_SNAP_THRESHOLD_PX = 20
@@ -21,7 +21,6 @@ import {
   showDraftContextMenu,
   showMapContextMenu,
 } from "../context-menu/context-menu"
-import { buildDrawControl, clearEdgeVisibilityPoll } from "./draw-control"
 import {
   getDrawingPhase,
   completeDrawingWithGeometry,
@@ -196,16 +195,9 @@ function onContextMenu(e: MouseEvent): void {
     const coords: [number, number][] = lineDrawer.shapeLngLats
     if (coords.length <= 1) {
       const phase = PHASES[appStore.currentPhase]
-      clearEdgeVisibilityPoll()
-      geoman
-        ?.disableDraw()
-        .then(() => {
-          if (phase && phase.key !== "namingPanels") {
-            void buildDrawControl(phase)
-            repatchMarker()
-          }
-        })
-        .catch((err) => debugError("[CONTEXT] disableDraw:", err))
+      void cancelActiveDraw(phase && phase.key !== "namingPanels" ? phase : undefined).catch(
+        (err) => debugError("[CONTEXT] cancelActiveDraw:", err),
+      )
       return
     }
     removeLastVertex().catch((err) => debugError("[CONTEXT] removeLastVertex:", err))
@@ -321,16 +313,9 @@ function onKeyDown(e: KeyboardEvent): void {
       e.preventDefault()
       e.stopImmediatePropagation()
       const phase = PHASES[appStore.currentPhase]
-      clearEdgeVisibilityPoll()
-      geoman
-        ?.disableDraw()
-        .then(() => {
-          if (phase && phase.key !== "namingPanels") {
-            void buildDrawControl(phase)
-            repatchMarker()
-          }
-        })
-        .catch((err) => debugError("[KEYDOWN] disableDraw:", err))
+      void cancelActiveDraw(phase && phase.key !== "namingPanels" ? phase : undefined).catch(
+        (err) => debugError("[KEYDOWN] cancelActiveDraw:", err),
+      )
       return
     }
     if (isEditMode()) {

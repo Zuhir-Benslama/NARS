@@ -10,7 +10,7 @@ import type { LayerState } from "../../stores/layerStore"
 import { showToast } from "../../lib/toast"
 import { getRoadSide } from "../../lib/validation"
 import { roundaboutsPointFromGeometry, plainRoundaboutsPlacementError } from "../../lib/roundabouts"
-import { pointInMainSecondaryUrbanArea } from "../../lib/roads"
+import { classifyRoadLocation, urbanAreaRelation } from "../../lib/roads"
 import { roadLineCoordinates } from "../../lib/road-turn"
 import { t } from "../../i18n"
 import type { ModalResult } from "../../types"
@@ -45,12 +45,16 @@ export async function openModalForFeature(
 
   let roadInUrbanArea = true
   if (phase.key === "roads") {
-    // Same extraction the placement/turn checks use, so a road handed over as a
-    // Polygon/MultiLineString classifies by its first vertex just like a LineString.
-    const first = roadLineCoordinates(geometry)[0]
-    if (first) {
-      roadInUrbanArea = pointInMainSecondaryUrbanArea(first, state.areas ?? [])
-    }
+    // Use the same geometry classification as draw-time placement validation:
+    // a road starting on the urban settlement boundary is urban if it heads
+    // into the settlement, dispersed if it heads outside.
+    const coords = roadLineCoordinates(geometry)
+    const areas = state.areas ?? []
+    const location = classifyRoadLocation(coords, areas)
+    roadInUrbanArea =
+      location === "mixed"
+        ? coords.some((p) => urbanAreaRelation(p, areas) === "inside")
+        : location !== "dispersed"
   }
 
   const extras = isRoundabouts

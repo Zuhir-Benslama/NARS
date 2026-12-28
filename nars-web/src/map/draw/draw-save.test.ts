@@ -256,14 +256,44 @@ describe("completeDrawingWithGeometry", () => {
     setDrawingPhase(areaPhase)
     mockOpenModal.mockResolvedValue(null)
 
-    await completeDrawingWithGeometry(polygonGeometry(), "polygon", {})
+    const mockDelete = vi.fn(async () => {})
+    await completeDrawingWithGeometry(polygonGeometry(), "polygon", { delete: mockDelete })
 
     const { useLayerStore } = await import("../../stores/layerStore")
     const layerStore = useLayerStore()
 
     expect(layerStore.areas).toHaveLength(0)
     expect(mockFeaturesStoreAdd).not.toHaveBeenCalled()
-    expect(mockBuildDrawControl).toHaveBeenCalled()
+    expect(mockSaveToDatabase).not.toHaveBeenCalled()
+    // Cancelled draws must delete the Geoman feature AND tear down the draw
+    // session before re-arming, so no vertices/line remnants stay on the map.
+    expect(mockDelete).toHaveBeenCalledTimes(1)
+    expect(mockDisableDraw).toHaveBeenCalled()
+    expect(mockBuildDrawControl).toHaveBeenCalledTimes(1)
+  })
+
+  it("cleans up Geoman state when geometry validation rejects a draw", async () => {
+    setDrawingPhase(houseEntrancesPhase)
+    const order: string[] = []
+    const mockDelete = vi.fn(async () => {
+      order.push("delete")
+    })
+    mockDisableDraw.mockImplementation(async () => {
+      order.push("disableDraw")
+    })
+    mockBuildDrawControl.mockImplementation(async () => {
+      order.push("buildDrawControl")
+    })
+
+    await completeDrawingWithGeometry({ type: "Point", coordinates: [0, 0] }, "polygon", {
+      delete: mockDelete,
+    })
+
+    expect(mockToast).toHaveBeenCalledWith("alert_entrance_invalid_position", "error")
+    expect(mockDelete).toHaveBeenCalledTimes(1)
+    expect(mockDisableDraw).toHaveBeenCalledTimes(1)
+    expect(mockBuildDrawControl).toHaveBeenCalledTimes(1)
+    expect(order).toEqual(["delete", "disableDraw", "buildDrawControl"])
   })
 
   it("shows error toast on save failure", async () => {

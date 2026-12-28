@@ -5,6 +5,7 @@
 // true roundabouts are not.
 
 import type { FeatureData, LatLng } from "../types"
+import { pointInRing as pointInRingShared } from "./geo/point-in-ring"
 import { URBAN_AREA_TYPE_KEYS } from "../types/feature-types"
 import { ROUNDABOUTS_CONFIG } from "../config"
 
@@ -74,18 +75,7 @@ export function roundaboutsRadiusError(radius: number | undefined | null): Round
 }
 
 function pointInRing(point: LatLng, ring: LatLng[]): boolean {
-  if (ring.length < 3) return false
-  let inside = false
-  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
-    const yi = ring[i].lat
-    const yj = ring[j].lat
-    if (yi > point.lat !== yj > point.lat) {
-      const edgeLng =
-        ring[i].lng + ((ring[j].lng - ring[i].lng) * (point.lat - yi)) / (ring[j].lat - ring[i].lat)
-      if (point.lng < edgeLng) inside = !inside
-    }
-  }
-  return inside
+  return pointInRingShared(point, ring)
 }
 
 function isUrbanArea(feature: PlacementFeature): boolean {
