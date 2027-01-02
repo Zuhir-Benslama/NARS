@@ -313,6 +313,7 @@
   "rif_unknown": "Route inconnue",
   "rotate_ccw": "Rotation anti-horaire",
   "rotate_cw": "Rotation horaire",
+  "map_reset_north": "Orientation : {degrees}° — cliquer pour réorienter vers le nord",
   "rotate_reset": "Réinitialiser vers le nord",
   "settings_title": "Paramètres",
   "su_account_type": "Type de compte",
@@ -527,6 +528,7 @@
     "national_road": "Route nationale",
     "wilaya_road": "Chemin de wilaya",
     "communal_road": "Chemin communal",
+    "dirt_road": "Chemin de terre",
     "way": "Chemin",
     "garden": "Jardin",
     "square": "Place"

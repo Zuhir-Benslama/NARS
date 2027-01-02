@@ -72,9 +72,15 @@ export const useModalStore = defineStore("modal", {
 
     /** Open the modal for editing an existing feature. */
     openEdit(phaseIndex: number, dbId: string, existing: FeatureData) {
+      // The stored sub-type is authoritative for an existing road: a dispersed
+      // road connected to an urban road may start on (or just inside) the urban
+      // boundary, so geometry alone can misclassify it as urban and show urban
+      // road types. Only fall back to geometry when no sub-type is stored.
       const roadInUrbanArea =
         PHASES[phaseIndex]?.key === "roads"
-          ? firstRoadPointInUrbanArea(existing.coordinates, useLayerStore().$state.areas ?? [])
+          ? existing.roadTypeKey
+            ? !isDispersedRoadType(existing.roadTypeKey)
+            : firstRoadPointInUrbanArea(existing.coordinates, useLayerStore().$state.areas ?? [])
           : true
       this.$patch({
         ...createDefaultModalState(),
@@ -175,6 +181,7 @@ import { PHASES } from "../phases"
 import { t } from "../i18n"
 import { plainRoundaboutsPlacementError, roundaboutsSubtype } from "../lib/roundabouts"
 import { firstRoadPointInUrbanArea } from "../lib/roads"
+import { isDispersedRoadType } from "../lib/road-turn"
 import { useLayerStore } from "./layerStore"
 
 export function openModal(

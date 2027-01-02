@@ -94,6 +94,26 @@
         </button>
       </template>
       <button
+        class="tool-btn compass-btn"
+        :title="t('map_reset_north', { degrees: Math.round(currentBearing) })"
+        :aria-label="t('map_reset_north', { degrees: Math.round(currentBearing) })"
+        @click="resetNorth"
+      >
+        <svg
+          class="compass-icon"
+          width="20"
+          height="20"
+          viewBox="0 0 24 24"
+          :style="{ transform: `rotate(${-currentBearing}deg)` }"
+          aria-hidden="true"
+        >
+          <path d="M12 2L15.5 12H12V2Z" fill="#e74c3c" />
+          <path d="M12 2L8.5 12H12V2Z" fill="#ff7675" />
+          <path d="M12 22L15.5 12H12V22Z" fill="currentColor" opacity="0.45" />
+          <path d="M12 22L8.5 12H12V22Z" fill="currentColor" opacity="0.8" />
+        </svg>
+      </button>
+      <button
         class="tool-btn"
         :title="t('rotate_ccw')"
         :aria-label="t('rotate_ccw')"
@@ -160,7 +180,11 @@
 import { ref, nextTick, computed } from "vue"
 import { useI18n } from "vue-i18n"
 import { setBaseLayer } from "../map/index"
-import { rotateCcw as rotateCcwFn, rotateCw as rotateCwFn } from "../map/rotation"
+import {
+  resetNorth as resetNorthFn,
+  rotateCcw as rotateCcwFn,
+  rotateCw as rotateCwFn,
+} from "../map/rotation"
 import { ensureGeoman } from "../map/map-init"
 import { buildDrawControl } from "../map/draw/draw-control"
 import { getCtx } from "../map/core/state"
@@ -173,6 +197,7 @@ import { useDrawStore } from "../stores/drawStore"
 import { showToast } from "../lib/toast"
 import { useEditStore } from "../stores/editStore"
 import { useSelectionStore } from "../stores/selectionStore"
+import { useRotationStore } from "../stores/rotationStore"
 
 let appStore: ReturnType<typeof useAppStore> | null = null
 let editStore: ReturnType<typeof useEditStore> | null = null
@@ -196,6 +221,8 @@ const optionRefs = ref<HTMLElement[]>([])
 const isEditMode = computed(() => editStore?.isEditMode ?? false)
 const selectedDbId = computed(() => selectionStore?.selectedFeatureDbId ?? null)
 const drawStore = useDrawStore()
+const rotationStore = useRotationStore()
+const currentBearing = computed(() => rotationStore.currentBearing)
 const snapOn = computed(() => drawStore.snappingEnabled)
 
 const layers = [
@@ -231,6 +258,10 @@ function select(key: string) {
   activeKey.value = key
   layersOpen.value = false
   setBaseLayer(key)
+}
+
+function resetNorth() {
+  resetNorthFn()
 }
 
 function rotateCcw() {
@@ -357,6 +388,10 @@ function toggleSnap() {
 .tool-btn-danger:hover:not(:disabled) {
   background: var(--danger-bg) !important;
   color: var(--danger-color) !important;
+}
+
+.compass-icon {
+  transition: transform 0.15s ease-out;
 }
 
 .tile-toggle {

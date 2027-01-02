@@ -1,6 +1,7 @@
 // ─── MAP ORCHESTRATOR ─────────────────────────────────────────────────────────
 
 import { applyInitialLang } from "../i18n"
+import { useRotationStore } from "../stores/rotationStore"
 import { tryGetCtx } from "./core/state"
 import { destroyRotationControls } from "./rotation"
 import { registerDrawEvents, destroyDrawEvents } from "./draw/draw-events"
@@ -29,6 +30,14 @@ export { startDraftEdit, commitDraftEdit } from "./drafts/draft-edit"
 export async function initMap(): Promise<void> {
   await initMapInstance()
   await applyInitialLang()
+  // Keep the compass direction in sync with drag/pinch rotation gestures on the
+  // map, not just the tools-menu buttons.
+  const ctx = tryGetCtx()
+  if (ctx) {
+    const rotationStore = useRotationStore()
+    rotationStore.setBearing(ctx.map.getBearing())
+    ctx.map.on("rotate", () => rotationStore.setBearing(ctx.map.getBearing()))
+  }
   registerDrawEvents()
   registerGeomanEvents()
   registerFieldWorkerClick()

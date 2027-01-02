@@ -313,6 +313,7 @@
   "rif_unknown": "Unknown road",
   "rotate_ccw": "Rotate counter-clockwise",
   "rotate_cw": "Rotate clockwise",
+  "map_reset_north": "Orientation: {degrees}° — click to reset to north",
   "rotate_reset": "Reset to north",
   "settings_title": "Settings",
   "su_account_type": "Account Type",
@@ -528,6 +529,7 @@
     "national_road": "National Road",
     "wilaya_road": "Wilaya Road",
     "communal_road": "Communal Road",
+    "dirt_road": "Dirt Road",
     "garden": "Garden",
     "square": "Square"
   },

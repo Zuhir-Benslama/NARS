@@ -19,6 +19,7 @@ vi.mock("../i18n", () => ({
 }))
 
 let resetRotation: () => void
+let resetNorth: () => void
 let setBearing: (deg: number) => void
 let initRotationControls: () => void
 let destroyRotationControls: () => void
@@ -26,6 +27,7 @@ let destroyRotationControls: () => void
 async function loadModule() {
   const mod = await import("./rotation")
   resetRotation = mod.resetRotation
+  resetNorth = mod.resetNorth
   setBearing = mod.setBearing
   initRotationControls = mod.initRotationControls
   destroyRotationControls = mod.destroyRotationControls
@@ -56,6 +58,17 @@ describe("rotation", () => {
     it("wraps negative bearing", () => {
       setBearing(-10)
       expect(mockEaseTo).toHaveBeenCalledWith(expect.objectContaining({ bearing: 350 }))
+    })
+  })
+
+  describe("resetNorth", () => {
+    it("returns the map bearing to 0 from any rotation", () => {
+      setBearing(135)
+      mockEaseTo.mockReset()
+
+      resetNorth()
+
+      expect(mockEaseTo).toHaveBeenCalledWith({ bearing: 0, duration: 300 })
     })
   })
 

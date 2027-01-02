@@ -38,6 +38,11 @@ export function resetRotation(): void {
   useRotationStore().resetRotation()
 }
 
+/** Re-orient the map so north is up (bearing 0). */
+export function resetNorth(): void {
+  setBearing(0)
+}
+
 export function setBearing(deg: number): void {
   const ctx = tryGetCtxSafe()
   if (!ctx) return

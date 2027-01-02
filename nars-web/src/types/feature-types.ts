@@ -126,6 +126,7 @@ export const ROAD_TYPES: RoadType[] = [
   { key: "national_road", label: "National road", category: "dispersed" },
   { key: "wilaya_road", label: "Wilaya road", category: "dispersed" },
   { key: "communal_road", label: "Communal road", category: "dispersed" },
+  { key: "dirt_road", label: "Dirt road", category: "dispersed" },
 ]
 
 // ── Public space types ────────────────────────────────────────────────

@@ -52,6 +52,7 @@ public static class FeatureCatalog
                 new LayerOption(FeatureTypes.RoadLayers.NationalRoad,      "National Road",       "dispersed"),
                 new LayerOption(FeatureTypes.RoadLayers.WilayaRoad,        "Wilaya Road",         "dispersed"),
                 new LayerOption(FeatureTypes.RoadLayers.CommunalRoad,      "Communal Road",       "dispersed"),
+                new LayerOption(FeatureTypes.RoadLayers.DirtRoad,          "Dirt Road",           "dispersed"),
             ]),
         new(Key: FeatureTypes.District, Label: "District", Icon: IconDistrict,
             Layers:

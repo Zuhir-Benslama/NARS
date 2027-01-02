@@ -131,6 +131,7 @@ vi.mock("../phases", () => ({
     { key: "avenue", label: "Avenue", category: "primary" },
     { key: "national_road", label: "National Road", category: "dispersed" },
     { key: "communal_road", label: "Communal Road", category: "dispersed" },
+    { key: "dirt_road", label: "Dirt Road", category: "dispersed" },
   ],
   PUBLIC_SPACE_TYPES: [
     { key: "garden", label: "Garden" },
@@ -301,7 +302,7 @@ describe("FeatureModal", () => {
       .findAll("select")
       .find((s) => s.find('option[value="communal_road"]').exists())!
     const values = roadSelect.findAll("option").map((o) => o.attributes("value"))
-    expect(values).toEqual(["national_road", "communal_road"])
+    expect(values).toEqual(["national_road", "communal_road", "dirt_road"])
   })
 
   it("shows sector and building selectors for publicBuildings phase", async () => {

@@ -249,18 +249,23 @@ public class FeaturesControllerTests
         }
     }
 
-    [Fact]
-    public async Task SaveFeature_DispersedRoadSharpTurn_Returns201()
+    [Theory]
+    [InlineData(FeatureTypes.RoadLayers.HighSpeedMotorway)]
+    [InlineData(FeatureTypes.RoadLayers.NationalRoad)]
+    [InlineData(FeatureTypes.RoadLayers.WilayaRoad)]
+    [InlineData(FeatureTypes.RoadLayers.CommunalRoad)]
+    [InlineData(FeatureTypes.RoadLayers.DirtRoad)]
+    public async Task SaveFeature_DispersedRoadSharpTurn_Returns201(string roadLayer)
     {
         var (db, factory) = CreateInMemoryDbPair("FeaturesTest");
         await using (db)
         {
             var ctrl = CreateController(db, factory: factory);
-            // The same U-turn is allowed for a dispersed-settlement road type.
-            var data = Json("""
-                {"coordinates":[{"lat":36.0,"lng":3.0},{"lat":36.0,"lng":3.1},{"lat":36.0,"lng":3.0}],"roadTypeKey":"communal_road"}
+            // The same U-turn is allowed for every dispersed-settlement road type.
+            var data = Json($$"""
+                {"coordinates":[{"lat":36.0,"lng":3.0},{"lat":36.0,"lng":3.1},{"lat":36.0,"lng":3.0}],"roadTypeKey":"{{roadLayer}}"}
                 """);
-            var body = new FeatureSaveRequest(FeatureTypes.Road, FeatureTypes.RoadLayers.CommunalRoad, "road", data);
+            var body = new FeatureSaveRequest(FeatureTypes.Road, roadLayer, "road", data);
 
             var result = await ctrl.SaveFeature(body);
 

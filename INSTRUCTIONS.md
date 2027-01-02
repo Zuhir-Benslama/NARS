@@ -24,6 +24,7 @@ introdutcion of **new** types in **dispersed settlements**
 2. national roads.
 3. wilaya roads.
 4. communal roads.
+5. dirt roads.
 
 ## 3. building numbering ##
 * based on their distance from the main urban area by accumulating the road distance to the urban area + the distance between the building entrance and the road (projection).

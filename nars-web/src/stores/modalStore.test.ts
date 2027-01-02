@@ -110,6 +110,75 @@ describe("modalStore", () => {
       expect(store.roadTypeKey).toBe("national_road")
     })
 
+    it("openEdit keeps a dispersed road connected to an urban road in the dispersed family", () => {
+      const layerStore = useLayerStore()
+      layerStore.addFeature("areas", {
+        id: "area-1",
+        dbId: "area-1",
+        type: "polygon",
+        data: {
+          type: "areas",
+          label: "Main",
+          areaTypeKey: "central_urban",
+          coordinates: [
+            { lat: -1, lng: -1 },
+            { lat: -1, lng: 1 },
+            { lat: 1, lng: 1 },
+            { lat: 1, lng: -1 },
+          ],
+        },
+      } as any)
+
+      const store = useModalStore()
+      store.openEdit(3, "road-3", {
+        type: "roads",
+        label: "Route",
+        // Starts on the urban border (snapped to an urban road) and heads outside.
+        coordinates: [
+          { lat: -1, lng: 0 },
+          { lat: -2, lng: 0 },
+        ],
+        roadTypeKey: "communal_road",
+      } as any)
+
+      expect(store.roadInUrbanArea).toBe(false)
+      expect(store.roadTypeKey).toBe("communal_road")
+    })
+
+    it("openEdit uses the stored dispersed type even if geometry starts inside an urban area", () => {
+      const layerStore = useLayerStore()
+      layerStore.addFeature("areas", {
+        id: "area-1",
+        dbId: "area-1",
+        type: "polygon",
+        data: {
+          type: "areas",
+          label: "Main",
+          areaTypeKey: "central_urban",
+          coordinates: [
+            { lat: -1, lng: -1 },
+            { lat: -1, lng: 1 },
+            { lat: 1, lng: 1 },
+            { lat: 1, lng: -1 },
+          ],
+        },
+      } as any)
+
+      const store = useModalStore()
+      store.openEdit(3, "road-4", {
+        type: "roads",
+        label: "Route",
+        coordinates: [
+          { lat: 0, lng: 0 },
+          { lat: -2, lng: 0 },
+        ],
+        roadTypeKey: "national_road",
+      } as any)
+
+      expect(store.roadInUrbanArea).toBe(false)
+      expect(store.roadTypeKey).toBe("national_road")
+    })
+
     it("openEdit sets edit mode with existing data", () => {
       const store = useModalStore()
       store.openEdit(0, "db-123", {

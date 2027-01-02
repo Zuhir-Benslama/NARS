@@ -251,6 +251,30 @@ describe("firstRoadPointInUrbanArea", () => {
     ).toBe(false)
   })
 
+  it("treats a road starting on the urban boundary but heading outside as dispersed", () => {
+    expect(
+      firstRoadPointInUrbanArea(
+        [
+          { lat: -1, lng: 0 }, // on the urban area border (snapped to an urban road)
+          { lat: -2, lng: 0 }, // outside the urban area
+        ],
+        [area("main", 0, 0)],
+      ),
+    ).toBe(false)
+  })
+
+  it("treats a road starting on the urban boundary but heading inside as urban", () => {
+    expect(
+      firstRoadPointInUrbanArea(
+        [
+          { lat: -1, lng: 0 }, // on the urban area border
+          { lat: 0, lng: 0 }, // inside the urban area
+        ],
+        [area("main", 0, 0)],
+      ),
+    ).toBe(true)
+  })
+
   it("returns false for an empty list", () => {
     expect(firstRoadPointInUrbanArea([], [area("main", 0, 0)])).toBe(false)
     expect(firstRoadPointInUrbanArea(undefined, [area("main", 0, 0)])).toBe(false)

@@ -2,6 +2,9 @@ import { describe, it, expect, vi, beforeEach } from "vitest"
 import { mount } from "@vue/test-utils"
 
 const mockSetBaseLayer = vi.hoisted(() => vi.fn())
+const mockResetNorth = vi.hoisted(() => vi.fn())
+const mockRotateCcw = vi.hoisted(() => vi.fn())
+const mockRotateCw = vi.hoisted(() => vi.fn())
 
 vi.mock("vue-i18n", () => ({
   useI18n: () => ({ t: (key: string) => key }),
@@ -11,8 +14,15 @@ vi.mock("../map/index", () => ({
   setBaseLayer: mockSetBaseLayer,
 }))
 
+vi.mock("../map/rotation", () => ({
+  resetNorth: mockResetNorth,
+  rotateCcw: mockRotateCcw,
+  rotateCw: mockRotateCw,
+}))
+
 import TileControl from "./TileControl.vue"
 import { vClickOutside } from "../directives/clickOutside"
+import { useRotationStore } from "../stores/rotationStore"
 
 const globalOpts = {
   directives: { "click-outside": vClickOutside },
@@ -76,5 +86,23 @@ describe("TileControl", () => {
     await wrapper.find(".tile-toggle").trigger("click")
     await wrapper.findAll(".tile-item")[0].trigger("click")
     expect(mockSetBaseLayer).not.toHaveBeenCalled()
+  })
+
+  it("shows a compass button oriented opposite to the current map bearing", async () => {
+    useRotationStore().setBearing(90)
+    const wrapper = mount(TileControl, { global: globalOpts })
+    await wrapper.find(".tools-toggle").trigger("click")
+
+    const compass = wrapper.find(".compass-btn")
+    expect(compass.exists()).toBe(true)
+    expect(compass.attributes("title")).toBe("map_reset_north")
+    expect(compass.find(".compass-icon").attributes("style")).toContain("rotate(-90deg)")
+  })
+
+  it("reorients the map to north when the compass button is clicked", async () => {
+    const wrapper = mount(TileControl, { global: globalOpts })
+    await wrapper.find(".tools-toggle").trigger("click")
+    await wrapper.find(".compass-btn").trigger("click")
+    expect(mockResetNorth).toHaveBeenCalledTimes(1)
   })
 })

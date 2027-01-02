@@ -104,20 +104,27 @@ export function classifyRoadGeometry(
 }
 
 /**
- * Location bucket for a road, based on its first valid vertex. Used when
- * editing an existing road to seed the modal's road-type list; draw-time
- * classification uses the full geometry instead.
+ * Location bucket for a road, used when editing an existing road to seed the
+ * modal's road-type list. Skips boundary-snapped vertices (a road may start on
+ * the urban edge but head outside) and uses the first vertex that is clearly
+ * inside or outside a main/secondary urban area. Falls back to "urban" when
+ * every point is on the boundary and "outside" when the list is empty.
  */
 export function firstRoadPointInUrbanArea(
   points: readonly (Partial<LatLng> | null | undefined)[] | null | undefined,
   areas: readonly PlacementFeature[],
 ): boolean {
-  const first = points?.find(
-    (p): p is LatLng =>
-      typeof p?.lat === "number" &&
-      typeof p?.lng === "number" &&
-      Number.isFinite(p.lat) &&
-      Number.isFinite(p.lng),
-  )
-  return first ? pointInMainSecondaryUrbanArea(first, areas) : false
+  let sawBoundary = false
+  for (const p of points ?? []) {
+    const lat = p?.lat
+    const lng = p?.lng
+    if (typeof lat !== "number" || typeof lng !== "number") continue
+    if (!Number.isFinite(lat) || !Number.isFinite(lng)) continue
+    const relation = urbanAreaRelation(p, areas)
+    if (relation === "inside") return true
+    if (relation === "outside") return false
+    sawBoundary = true
+  }
+  // Ambiguous: all boundary points default to urban (matches legacy behavior).
+  return sawBoundary
 }

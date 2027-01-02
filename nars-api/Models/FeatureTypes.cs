@@ -10,7 +10,7 @@ namespace NarsApi.Models;
 ///   area            → central_urban | secondary_urban | dispersed (auto-computed)
 ///                     + settlement types (isolated_dwelling, hamlet, village, large_village, small_town, town, city)
 ///   road            → boulevard | avenue | street | drive | lane | cul_de_sac | way
-///                     + dispersed-settlement roads: high_speed_motorway | national_road | wilaya_road | communal_road
+///                     + dispersed-settlement roads: high_speed_motorway | national_road | wilaya_road | communal_road | dirt_road
 ///   district        → housing_estate | cite | urban_pole | district
 ///   house_entrance  → main_entrance | secondary_entrance
 ///   public_building → public_building
@@ -108,11 +108,12 @@ public static class FeatureTypes
         public const string NationalRoad = "national_road";
         public const string WilayaRoad = "wilaya_road";
         public const string CommunalRoad = "communal_road";
+        public const string DirtRoad = "dirt_road";
 
         public static readonly IReadOnlySet<string> All = new HashSet<string>
         {
             Boulevard, Avenue, Street, Drive, Lane, CulDeSac, Way,
-            HighSpeedMotorway, NationalRoad, WilayaRoad, CommunalRoad
+            HighSpeedMotorway, NationalRoad, WilayaRoad, CommunalRoad, DirtRoad
         };
 
         public static readonly IReadOnlySet<string> Primary = new HashSet<string> { Boulevard, Avenue };
@@ -120,7 +121,7 @@ public static class FeatureTypes
         public static readonly IReadOnlySet<string> Tertiary = new HashSet<string> { Drive, Lane, CulDeSac, Way };
         public static readonly IReadOnlySet<string> DispersedSettlement = new HashSet<string>
         {
-            HighSpeedMotorway, NationalRoad, WilayaRoad, CommunalRoad
+            HighSpeedMotorway, NationalRoad, WilayaRoad, CommunalRoad, DirtRoad
         };
     }
 

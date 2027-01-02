@@ -67,6 +67,7 @@ describe("i18n", () => {
         "lane",
         "cul_de_sac",
         "way",
+        "dirt_road",
         "garden",
         "square",
         "banking_postal",

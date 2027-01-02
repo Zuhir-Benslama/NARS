@@ -136,7 +136,20 @@ describe("getApiLayerToPhase", () => {
   })
 
   it("maps all road types to roads", () => {
-    const roadLayers = ["boulevard", "avenue", "street", "drive", "lane", "cul_de_sac"]
+    const roadLayers = [
+      "boulevard",
+      "avenue",
+      "street",
+      "drive",
+      "lane",
+      "cul_de_sac",
+      "way",
+      "high_speed_motorway",
+      "national_road",
+      "wilaya_road",
+      "communal_road",
+      "dirt_road",
+    ]
     for (const layer of roadLayers) {
       expect(getApiLayerToPhase()[layer]).toBe("roads")
     }
